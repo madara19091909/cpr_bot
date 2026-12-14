@@ -1,0 +1,40 @@
+name: Build CPR Android and web
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate platform scaffolding
+        run: flutter create --platforms=android,web --project-name cpr_control --org com.cprcontrol .
+      - name: Internet permission
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text(); s=s.replace('<application','<uses-permission android:name="android.permission.INTERNET" />\n    <application',1); p.write_text(s)
+          PY
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Build
+        env:
+          KEY: ${{ vars.FIREBASE_API_KEY }}
+          URL: ${{ vars.FIREBASE_DB_URL }}
+        run: |
+          test -n "$KEY" && test -n "$URL"
+          flutter build apk --release --dart-define="FIREBASE_API_KEY=$KEY" --dart-define="FIREBASE_DB_URL=$URL"
+          flutter build web --release --dart-define="FIREBASE_API_KEY=$KEY" --dart-define="FIREBASE_DB_URL=$URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CPR-Android
+          path: build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CPR-Web
+          path: build/web
