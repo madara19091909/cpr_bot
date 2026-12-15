@@ -17,7 +17,7 @@ for k,v in values.items(): ET.SubElement(res,'string',name=k,translatable='false
 path=root/'android/app/src/main/res/values/firebase_options.xml';path.parent.mkdir(parents=True,exist_ok=True);ET.ElementTree(res).write(path,encoding='utf-8',xml_declaration=True)
 manifest=root/'android/app/src/main/AndroidManifest.xml';s=manifest.read_text()
 if 'android.permission.INTERNET' not in s:s=s.replace('<application','<uses-permission android:name="android.permission.INTERNET" />\n    <application',1)
-s=re.sub(r'android:label="[^"]*"','android:label="CPR Control"',s,count=1);manifest.write_text(s)
+s=re.sub(r'android:label="[^"]*"','android:label="DAMAR Control"',s,count=1);manifest.write_text(s)
 gradle=root/'android/app/build.gradle.kts';s=gradle.read_text();s=s.replace('minSdk = flutter.minSdkVersion','minSdk = 23')
 key=os.environ.get('ANDROID_KEYSTORE_BASE64','')
 if key:
