@@ -1,6 +1,0 @@
-.dart_tool/
-build/
-bridge/CPRBridgeConfig.js
-*.mcpack
-*.mcaddon
-*PRIVATE*.zip
