@@ -1,7 +1,7 @@
 """Create native Firebase options from the Android google-services.json and set up signing."""
 import os, json, pathlib, re, base64, xml.etree.ElementTree as ET
 root=pathlib.Path('.')
-package='com.cprcontrol.cpr_control'
+package='com.damarcr.damarccrr'
 raw=os.environ.get('FIREBASE_ANDROID_CONFIG','')
 if not raw: raise SystemExit('Missing GitHub secret FIREBASE_ANDROID_CONFIG (Android google-services.json)')
 doc=json.loads(raw)
