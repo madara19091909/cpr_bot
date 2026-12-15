@@ -28,7 +28,7 @@ jobs:
       - name: Prepare Android
         run: |
           flutter config --jdk-dir="$JAVA_HOME"
-          flutter create --no-pub --platforms=android --project-name cpr_control --org com.cprcontrol .
+          flutter create --no-pub --platforms=android --project-name damarccrr --org com.damarcr .
           rm -f test/widget_test.dart
           python scripts/android_config.py
           flutter pub get
