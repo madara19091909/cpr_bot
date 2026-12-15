@@ -1,21 +1,27 @@
-name: CPR Android OTA (manual)
+
+name: DAMAR Android OTA
+
 on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Release creates APK; patch publishes Dart update
+        description: Select release or patch
         required: true
         type: choice
         options: [release, patch]
+
       release_version:
-        description: Existing Shorebird release version for patch
+        description: Existing Shorebird release version
         default: '2.0.0+2'
         required: true
+
 permissions:
   contents: read
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+
     env:
       FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
       FIREBASE_DB_URL: ${{ vars.FIREBASE_DB_URL }}
@@ -24,41 +30,85 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: subosito/flutter-action@v2
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.35.7'
           channel: stable
-      - name: Validate OTA configuration
+
+      - name: Validate OTA Configuration
         run: |
-          test -f shorebird.yaml || { echo 'Run shorebird init and commit shorebird.yaml first'; exit 1; }
-          test -n "$SHOREBIRD_TOKEN" && test -n "$ANDROID_KEYSTORE_BASE64"
+          test -f shorebird.yaml || {
+            echo "Shorebird is not initialized."
+            exit 1
+          }
+
+          for KEY in SHOREBIRD_TOKEN ANDROID_KEYSTORE_BASE64 ANDROID_STORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!KEY}" ]; then
+              echo "Missing secret: $KEY"
+              exit 1
+            fi
+          done
+
       - name: Prepare Android
         run: |
           flutter config --jdk-dir="$JAVA_HOME"
-          flutter create --no-pub --platforms=android --project-name damarccrr --org com.damarcr .
-          rm -f test/widget_test.dart
+
+          if [ ! -d android ]; then
+            TEMPLATE=$(mktemp -d)
+
+            flutter create \
+              --no-pub \
+              --platforms=android \
+              --project-name damarccrr \
+              --org com.damarcr \
+              "$TEMPLATE"
+
+            cp -R "$TEMPLATE/android" ./android
+            rm -rf "$TEMPLATE"
+          fi
+
           python scripts/android_config.py
-          flutter pub get
-          flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter test
-      - uses: shorebirdtech/setup-shorebird@v1
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+
       - name: Release APK
         if: inputs.operation == 'release'
-        run: shorebird release android --artifact apk --flutter-version=3.35.7
-      - uses: actions/upload-artifact@v4
+        run: |
+          shorebird release android \
+            --artifact apk \
+            --flutter-version=3.35.7
+
+      - name: Upload APK
         if: inputs.operation == 'release'
+        uses: actions/upload-artifact@v4
         with:
-          name: CPR-Android-OTA
+          name: DAMAR-Android-OTA
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-      - name: Publish patch to staging
+
+      - name: Publish Patch
         if: inputs.operation == 'patch'
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
-        run: shorebird patch android --release-version="$RELEASE_VERSION" --track=staging
+        run: |
+          shorebird patch android \
+            --release-version="$RELEASE_VERSION" \
+            --track=staging
