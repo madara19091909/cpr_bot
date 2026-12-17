@@ -73,7 +73,9 @@
       "jobs": {
         ".read": "(auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
         ".indexOn": [
-          "state"
+          "state",
+          "at",
+          "kind"
         ],
         "$id": {
           ".write": "((auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') && !data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && newData.child('state').val() === 'pending') || ((auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge') && data.exists() && newData.exists() && newData.child('uid').val() === data.child('uid').val() && newData.child('kind').val() === data.child('kind').val() && newData.child('text').val() === data.child('text').val() && newData.child('at').val() === data.child('at').val() && ((data.child('state').val() === 'pending' && newData.child('state').val() === 'running') || (data.child('state').val() === 'running' && (newData.child('state').val() === 'done' || newData.child('state').val() === 'failed'))))",
@@ -82,7 +84,7 @@
             ".validate": "newData.isString()"
           },
           "kind": {
-            ".validate": "newData.val() === 'chat' || newData.val() === 'announce' || newData.val() === 'command' || newData.val() === 'pvpban' || newData.val() === 'pvpunban' || newData.val() === 'limit' || newData.val() === 'unlimit'"
+            ".validate": "newData.val() === 'chat' || newData.val() === 'announce' || newData.val() === 'command' || newData.val() === 'pvpban' || newData.val() === 'pvpunban' || newData.val() === 'limit' || newData.val() === 'unlimit' || newData.val() === 'observerAction'"
           },
           "text": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
@@ -109,6 +111,22 @@
           ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
           ".write": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists() && auth.uid === $uid",
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120000"
+        }
+      },
+      "observer": {
+        ".read": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        "meta": {},
+        "roster": {
+          ".indexOn": [
+            "lastSeen"
+          ]
+        },
+        "details": {},
+        "bans": {
+          ".indexOn": [
+            "until"
+          ]
         }
       }
     }
