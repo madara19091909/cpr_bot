@@ -1,7 +1,7 @@
 name: damarccrr
 description: DAMAR Android community and administration
 publish_to: none
-version: 0.3.0+3
+version: 0.4.0-dev.1+4
 environment:
   sdk: '>=3.7.0 <4.0.0'
 dependencies:
@@ -13,6 +13,7 @@ dependencies:
   firebase_auth: 5.7.0
   firebase_database: 11.3.10
   firebase_remote_config: 5.4.7
+  image_picker: 1.1.2
 dev_dependencies:
   flutter_lints: ^5.0.0
 flutter:
