@@ -33,7 +33,7 @@ class _DashboardState extends State<Dashboard>{
           Row(children:[Expanded(child:_Metric(icon:Icons.history,label:'أحداث مستلمة',value:'${events.length}',onTap:()=>setState(()=>page=2))),const SizedBox(width:9),Expanded(child:_Metric(icon:Icons.shield_outlined,label:'قيود PvP',value:'${seq(protection['pvp']).length}',onTap:()=>setState(()=>page=4)))]),const SizedBox(height:17),
           Row(children:[const Expanded(child:Text('أحدث النشاط',style:TextStyle(fontWeight:FontWeight.w800,fontSize:17))),TextButton(onPressed:()=>setState(()=>page=2),child:const Text('عرض الكل'))]),
           if(events.isEmpty)const Tile(child:Text('لا توجد أحداث واردة حتى الآن.')),
-          for(final e in events.take(4))Padding(padding:const EdgeInsets.only(bottom:8),child:EventCard(event:e)),
+          for(final e in events.take(4))Padding(padding:const EdgeInsets.only(bottom:8),child:EventCard(key:ValueKey("${e.data['id']}-${e.time}"),event:e)),
           const SizedBox(height:12), Reports(store:widget.store),
         ]else if(page==1)PlayerList(players:players,fresh:fresh,store:widget.store)
         else if(page==2)EventFeed(events:events)
