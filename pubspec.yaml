@@ -1,7 +1,7 @@
 name: damarccrr
 description: DAMAR Android community and administration
 publish_to: none
-version: 0.4.0-dev.1+4
+version: 0.4.0-dev.2+5
 environment:
   sdk: '>=3.7.0 <4.0.0'
 dependencies:
