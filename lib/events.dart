@@ -65,15 +65,41 @@ class PulseEvent {
     return out;
   }
 }
-class EventCard extends StatelessWidget {
-  final PulseEvent event; const EventCard({super.key,required this.event});
-  @override Widget build(BuildContext c)=>Tile(padding:const EdgeInsets.all(12),child:ExpansionTile(
-    tilePadding:EdgeInsets.zero,childrenPadding:const EdgeInsets.only(top:8),shape:const Border(),collapsedShape:const Border(),
-    leading:Container(width:39,height:39,decoration:BoxDecoration(color:ink,borderRadius:BorderRadius.circular(11)),child:Icon(event.icon,color:event.severity>=2?accent(c):white,size:21)),
-    title:Text(event.title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
-    subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(event.player,maxLines:1,overflow:TextOverflow.ellipsis),Text(dateTimeLabel(event.time==0?null:event.time),style:const TextStyle(fontSize:11,color:muted))]),
-    children:[if(event.rows.isEmpty)const Align(alignment:AlignmentDirectional.centerStart,child:Text('لا توجد تفاصيل إضافية مرسلة لهذا الحدث.',style:TextStyle(color:muted))),for(final row in event.rows)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[Expanded(flex:2,child:Text(row.key,style:const TextStyle(color:muted,fontSize:12))),Expanded(flex:3,child:SelectableText(row.value,style:const TextStyle(fontSize:13)))])),const Divider(),Row(children:[Tag('معرف ${str(event.data['id'])}'),const Spacer(),if(event.severity>=2)const Tag('أولوية مرتفعة',emphasis:true)])],
-  ));
+class EventCard extends StatefulWidget {
+  final PulseEvent event;
+  const EventCard({super.key,required this.event});
+  @override State<EventCard> createState()=>_EventCardState();
+}
+class _EventCardState extends State<EventCard> {
+  bool expanded=false;
+  @override Widget build(BuildContext c) {
+    final event=widget.event;
+    return Tile(padding:const EdgeInsets.all(12),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      InkWell(borderRadius:BorderRadius.circular(12),onTap:()=>setState(()=>expanded=!expanded),
+        child:Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
+          Container(width:39,height:39,decoration:BoxDecoration(color:ink,borderRadius:BorderRadius.circular(11)),child:Icon(event.icon,color:event.severity>=2?accent(c):white,size:21)),
+          const SizedBox(width:10),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(event.title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
+            Text(event.player,maxLines:1,overflow:TextOverflow.ellipsis),
+            Text(dateTimeLabel(event.time==0?null:event.time),style:const TextStyle(fontSize:11,color:muted)),
+          ])),
+          Icon(expanded?Icons.expand_less:Icons.expand_more,color:muted),
+        ]))),
+      if(expanded)...[
+        const Divider(),
+        if(event.rows.isEmpty)const Text('لا توجد تفاصيل إضافية مرسلة لهذا الحدث.',style:TextStyle(color:muted)),
+        for(final row in event.rows)Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Expanded(flex:2,child:Text(row.key,style:const TextStyle(color:muted,fontSize:12))),
+            const SizedBox(width:8),Expanded(flex:3,child:Text(row.value,softWrap:true,style:const TextStyle(fontSize:13))),
+          ])),
+        const Divider(),
+        Wrap(spacing:8,runSpacing:6,children:[Tag('معرف ${str(event.data['id'])}'),if(event.severity>=2)const Tag('أولوية مرتفعة',emphasis:true)]),
+      ],
+    ]));
+  }
 }
 class EventFeed extends StatefulWidget {
   final List<PulseEvent> events;const EventFeed({super.key,required this.events});
