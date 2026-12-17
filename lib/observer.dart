@@ -7,9 +7,11 @@ import 'admin.dart';
 import 'data.dart';
 import 'design.dart';
 import 'events.dart';
+import 'player_studio.dart';
 
 const _expectedBridge = '0.4.0-dev.2';
-const _actions = {'tempban':'حظر مؤقت','unban':'رفع الحظر','kick':'طرد','warn':'تحذير'};
+const _actions = {'tempban':'حظر مؤقت','unban':'رفع الحظر','kick':'طرد','warn':'تحذير',...studioActionLabels};
+bool _supportedBridge(Object? v)=>v==_expectedBridge||v==studioBridgeVersion;
 const _states = {'pending':'ينتظر الجسر','running':'قيد التنفيذ','done':'تم التنفيذ','failed':'فشل التنفيذ'};
 
 bool _fresh(Object? at) {
@@ -43,7 +45,7 @@ class _ObserverCenterState extends State<ObserverCenter> {
   int shown=40;
   @override Widget build(BuildContext c)=>DataView(query:widget.store.ref('observer/meta'),render:(c,v){
     final meta=obj(v);
-    if(meta['version']!=_expectedBridge){
+    if(!_supportedBridge(meta['version'])){
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         const Tile(child:Text('وضع التوافق: حدّث الجسر إلى dev2 لتفعيل الملفات المحفوظة والعقوبات. البيانات أدناه من الجسر السابق.',style:TextStyle(color:muted))),
         const SizedBox(height:12),widget.legacy,
@@ -131,9 +133,9 @@ class _ObserverProfileState extends State<ObserverProfile>{
   late final Timer timer;
   @override void initState(){super.initState();timer=Timer.periodic(const Duration(seconds:10),(_){if(mounted)setState((){});});}
   @override void dispose(){timer.cancel();super.dispose();}
-  @override Widget build(BuildContext c)=>DefaultTabController(length:5,child:Scaffold(
-    appBar:AppBar(title:Text(widget.name),bottom:const TabBar(isScrollable:true,tabAlignment:TabAlignment.start,tabs:[
-      Tab(text:'نظرة'),Tab(text:'المخزون'),Tab(text:'المعدات'),Tab(text:'الحركة'),Tab(text:'السجل')
+  @override Widget build(BuildContext c)=>DefaultTabController(length:6,child:Scaffold(
+    appBar:AppBar(title:const Text('ملف اللاعب'),bottom:const TabBar(isScrollable:true,tabAlignment:TabAlignment.start,tabs:[
+      Tab(text:'نظرة'),Tab(text:'المخزون'),Tab(text:'المعدات'),Tab(text:'الإحصائيات'),Tab(text:'الحركة'),Tab(text:'السجل')
     ])),
     body:DataView(query:widget.store.ref('observer/details/${widget.id}'),render:(c,v){
       if(v==null)return const Blank(icon:Icons.hourglass_empty,title:'الملف لم يصل بعد',detail:'انتظر مزامنة الجسر. لا توجد تفاصيل متاحة حالياً.');
@@ -141,17 +143,12 @@ class _ObserverProfileState extends State<ObserverProfile>{
       return DataView(query:widget.store.ref('snapshot'),render:(c,s){
         final snapshot=obj(s),live=_maps(snapshot['players']),status=_status(widget.name,live,_fresh(snapshot['at']));
         return Column(children:[
-          Padding(padding:const EdgeInsets.fromLTRB(14,10,14,0),child:Tile(padding:const EdgeInsets.all(12),child:Row(children:[
-            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(status,style:const TextStyle(fontWeight:FontWeight.w800)),
-              Text('آخر رصد: ${dateTimeLabel(p['lastSeen'])}',style:const TextStyle(color:muted,fontSize:12))
-            ])),
-            Tag(_fresh(p['lastSeen'])?'حديث':'لقطة محفوظة',emphasis:!_fresh(p['lastSeen']))
-          ]))),
+          Padding(padding:const EdgeInsets.fromLTRB(14,10,14,0),child:PlayerStudioHeader(name:widget.name,status:status,profile:p)),
           Expanded(child:TabBarView(children:[
-            _Overview(p:p,store:widget.store,ready:_fresh(snapshot['at']),name:widget.name),
-            _Inventory(p:p),
+            _Overview(p:p,store:widget.store,ready:_fresh(snapshot['at']),online:status=='متصل',name:widget.name),
+            _Inventory(p:p,store:widget.store,name:widget.name,online:status=='متصل'),
             _Equipment(p:p),
+            PlayerStudioStatistics(profile:p),
             _Track(p:p),
             _Sessions(p:p),
           ])),
@@ -169,27 +166,19 @@ class _Field extends StatelessWidget{
   ]));
 }
 class _Overview extends StatelessWidget{
-  final Map<String,dynamic> p;final Store store;final bool ready;final String name;
-  const _Overview({required this.p,required this.store,required this.ready,required this.name});
+  final Map<String,dynamic> p;final Store store;final bool ready,online;final String name;
+  const _Overview({required this.p,required this.store,required this.ready,required this.online,required this.name});
   @override Widget build(BuildContext c){
-    final health=p['hp'],max=p['maxHp'],stats=obj(p['stats']);
+    final stats=obj(p['stats']);
     final sessions=_maps(p['sessions']);final session=sessions.isEmpty?{}:sessions.last;
     final observed=session['startedAt'],last=p['lastSeen'];
     return ListView(padding:const EdgeInsets.all(14),children:[
+      PlayerVitalsCard(profile:p),
+      const SizedBox(height:12),
+      StudioControls(store:store,name:name,profile:p,online:online),
+      const SizedBox(height:12),
       Tile(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        const Heading('حالة اللاعب','البيانات كما رصدها المود'),
-        Wrap(spacing:8,runSpacing:6,children:[Tag(modeLabel(p['mode'])),Tag(dimensionLabel(p['dimension']))]),
-        const SizedBox(height:16),const Text('الصحة',style:TextStyle(color:muted)),
-        Text(str(p['health']),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900)),
-        if(health is num&&max is num&&health.isFinite&&max.isFinite&&max>0)
-          LinearProgressIndicator(value:(health/max).clamp(0.0,1.0).toDouble(),minHeight:7,borderRadius:BorderRadius.circular(8),backgroundColor:line),
-        const Divider(height:24),
-        Row(children:[for(final a in ['x','y','z'])Expanded(child:Column(children:[
-          Text(a.toUpperCase(),style:const TextStyle(color:muted,fontSize:11)),
-          Text(str(p[a]),textDirection:TextDirection.ltr,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w800))
-        ]))]),
-        const Divider(height:24),
-        _Field('المستوى',str(p['level'])),_Field('الخبرة الكلية',str(p['xp'])),_Field('الجوع',str(p['hunger'])),
+        const Heading('سجل مختصر','بيانات اللعب والجلسة'),
         _Field('وفيات اللعبة',str(stats['deaths'])),_Field('مرات الدخول',str(stats['joins'])),
         _Field('مدة اللعب المسجلة في المود',durationLabel(stats['playtimeSec'])),
         _Field('مدة الجلسة إلى آخر رصد',durationLabel(observed is num&&last is num?(last-observed)/1000:null)),
@@ -202,7 +191,7 @@ class _Overview extends StatelessWidget{
         else for(final e in _maps(p['effects']))_Field(str(e['id']),'${str(e['level'])} • ${str(e['seconds'])} ث'),
       ])),
       const SizedBox(height:12),
-      DataView(query:store.ref('observer/meta'),render:(c,v)=>_ActionPanel(store:store,name:name,ready:ready&&_fresh(obj(v)['at'])&&obj(v)['version']==_expectedBridge)),
+      DataView(query:store.ref('observer/meta'),render:(c,v)=>_ActionPanel(store:store,name:name,ready:ready&&_fresh(obj(v)['at'])&&_supportedBridge(obj(v)['version']))),
     ]);
   }
 }
@@ -221,7 +210,7 @@ class _ActionPanelState extends State<_ActionPanel>{
       final request=await showDialog<Map<String,dynamic>>(context:context,builder:(_)=>_ActionDialog(action:action,name:widget.name));
       if(request==null||!mounted)return;
       final meta=obj((await widget.store.ref('observer/meta').get()).value);
-      if(!_fresh(meta['at'])||meta['version']!=_expectedBridge){if(mounted)toast(context,'الجسر لا يرسل تحديثات حديثة.');return;}
+      if(!_fresh(meta['at'])||!_supportedBridge(meta['version'])){if(mounted)toast(context,'الجسر لا يرسل تحديثات حديثة.');return;}
       await widget.store.job('observerAction',jsonEncode(request));
       if(mounted)toast(context,'تم تسجيل الطلب، راجع سجل الإدارة لمعرفة النتيجة الفعلية.');
     }catch(e){if(mounted)toast(context,explain(e));}
@@ -282,39 +271,46 @@ class _ActionDialogState extends State<_ActionDialog>{
   );
 }
 class _Inventory extends StatelessWidget{
-  final Map<String,dynamic> p;const _Inventory({required this.p});
+  final Map<String,dynamic> p;final Store store;final String name;final bool online;
+  const _Inventory({required this.p,required this.store,required this.name,required this.online});
   @override Widget build(BuildContext c){
     final inv=obj(p['inventory']),rawSize=inv['size'],slots=obj(inv['slots']);
     if(p['inventoryAvailable']!=true||rawSize is! num||!rawSize.isFinite||rawSize<1||rawSize>256)return const Blank(icon:Icons.inventory_2_outlined,title:'المخزون غير متاح',detail:'لم يتمكن المود من قراءة الخانات.');
-    final size=rawSize.toInt();
-    return ListView(padding:const EdgeInsets.all(14),children:[
-      Heading('المخزون','${slots.length} من $size خانة مشغولة • اضغط على العنصر للتفاصيل'),
+    final size=rawSize.toInt(),hotbar=math.min(9,size);
+    Widget group(String label,int begin,int end)=>Tile(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Padding(padding:const EdgeInsets.only(bottom:10),child:Text(label,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800))),
       LayoutBuilder(builder:(c,constraints){
-        final count=math.max(3,math.min(6,(constraints.maxWidth/65).floor()));
-        return GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:count,mainAxisSpacing:6,crossAxisSpacing:6,childAspectRatio:.87),itemCount:size,itemBuilder:(c,i){
-          final s=obj(slots['s$i']),active=inv['selected']==i;
-          return InkWell(borderRadius:BorderRadius.circular(10),onTap:s.isEmpty?null:()=>_itemDialog(c,s),child:Container(
-            padding:const EdgeInsets.all(5),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(10),border:Border.all(color:active?accent(c):line,width:active?2:1)),
+        final count=math.max(3,math.min(6,(constraints.maxWidth/63).floor()));
+        return GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:count,mainAxisSpacing:5,crossAxisSpacing:5,childAspectRatio:.85),itemCount:end-begin,itemBuilder:(c,index){
+          final i=begin+index,s=obj(slots['s$i']),active=inv['selected']==i;
+          return InkWell(borderRadius:BorderRadius.circular(10),onTap:s.isEmpty?null:()=>_itemDialog(c,s,control:StudioControls(store:store,name:name,profile:p,online:online,slot:{...s,'index':i})),child:Container(
+            padding:const EdgeInsets.all(5),decoration:BoxDecoration(color:active?accent(c).withValues(alpha:.10):ink,borderRadius:BorderRadius.circular(10),border:Border.all(color:active?accent(c):line,width:active?1.7:1)),
             child:Column(children:[
-              Align(alignment:AlignmentDirectional.centerStart,child:Text('${i+1}',style:const TextStyle(color:muted,fontSize:10))),
-              Expanded(child:Center(child:Icon(s.isEmpty?Icons.remove:Icons.inventory_2_outlined,color:s.isEmpty?line:white,size:20))),
-              Text(s.isEmpty?'فارغ':str(s['id']).split(':').last,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9)),
-              if(s.isNotEmpty)Text('×${str(s['amount'])}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:11)),
+              Row(children:[Text('${i+1}',style:const TextStyle(color:muted,fontSize:9)),const Spacer(),if(s.isNotEmpty)Text('×${str(s['amount'])}',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w800))]),
+              Expanded(child:Center(child:Icon(s.isEmpty?Icons.remove:studioItemIcon(str(s['id'])),color:s.isEmpty?line:active?accent(c):white,size:23))),
+              Text(s.isEmpty?'فارغ':str(s['id']).split(':').last.replaceAll('_',' '),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9)),
             ])));
         });
       }),
-      const SizedBox(height:10),const Text('الحد الأحمر يحدد الخانة المختارة إن كانت متاحة من API.',style:TextStyle(color:muted,fontSize:12)),
+    ]));
+    return ListView(padding:const EdgeInsets.all(14),children:[
+      Heading('مخزون اللاعب','${slots.length} من $size خانة مشغولة • اضغط على العنصر للتفاصيل'),
+      group('HOTBAR • الخانات السريعة',0,hotbar),
+      const SizedBox(height:12),
+      if(size>hotbar)group('المخزون الرئيسي',hotbar,size),
+      const SizedBox(height:10),const Text('الحد الأحمر يحدد الخانة المختارة. الرموز تصنيفية وليست صور عناصر اللعبة.',style:TextStyle(color:muted,fontSize:12)),
     ]);
   }
 }
-Future<void> _itemDialog(BuildContext c,Map<String,dynamic> item) async {
+Future<void> _itemDialog(BuildContext c,Map<String,dynamic> item,{Widget? control}) async {
   await showDialog<void>(context:c,builder:(c)=>AlertDialog(
   title:Text(str(item['id'])),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
     _Field('العدد',str(item['amount'])),
     if(item['maxDurability']!=null)_Field('ضرر المتانة','${str(item['damage'])} / ${str(item['maxDurability'])}'),
     if(item['enchantmentsAvailable']!=true)const Text('التطويرات غير متاحة أو غير مدعومة')
     else if(_maps(item['enchantments']).isEmpty)const Text('لا توجد تطويرات')
-    else for(final e in _maps(item['enchantments']))_Field(str(e['id']),str(e['level']))
+    else for(final e in _maps(item['enchantments']))_Field(str(e['id']),str(e['level'])),
+    if(control!=null)...[const SizedBox(height:12),control],
   ])),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('إغلاق'))]
 ));
 }
