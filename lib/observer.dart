@@ -8,6 +8,7 @@ import 'data.dart';
 import 'design.dart';
 import 'events.dart';
 import 'player_studio.dart';
+import 'item_textures.dart';
 
 const _expectedBridge = '0.4.0-dev.2';
 const _actions = {'tempban':'حظر مؤقت','unban':'رفع الحظر','kick':'طرد','warn':'تحذير',...studioActionLabels};
@@ -287,7 +288,7 @@ class _Inventory extends StatelessWidget{
             padding:const EdgeInsets.all(5),decoration:BoxDecoration(color:active?accent(c).withValues(alpha:.10):ink,borderRadius:BorderRadius.circular(10),border:Border.all(color:active?accent(c):line,width:active?1.7:1)),
             child:Column(children:[
               Row(children:[Text('${i+1}',style:const TextStyle(color:muted,fontSize:9)),const Spacer(),if(s.isNotEmpty)Text('×${str(s['amount'])}',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w800))]),
-              Expanded(child:Center(child:Icon(s.isEmpty?Icons.remove:studioItemIcon(str(s['id'])),color:s.isEmpty?line:active?accent(c):white,size:23))),
+              Expanded(child:Center(child:s.isEmpty?const Icon(Icons.remove,color:line,size:20):FittedBox(fit:BoxFit.scaleDown,child:ItemTextureImage(itemId:str(s['id']),size:42,fallbackColor:muted)))),
               Text(s.isEmpty?'فارغ':str(s['id']).split(':').last.replaceAll('_',' '),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9)),
             ])));
         });
@@ -298,13 +299,23 @@ class _Inventory extends StatelessWidget{
       group('HOTBAR • الخانات السريعة',0,hotbar),
       const SizedBox(height:12),
       if(size>hotbar)group('المخزون الرئيسي',hotbar,size),
-      const SizedBox(height:10),const Text('الحد الأحمر يحدد الخانة المختارة. الرموز تصنيفية وليست صور عناصر اللعبة.',style:TextStyle(color:muted,fontSize:12)),
+      const SizedBox(height:10),const Text('الإطار الأحمر يحدد الخانة المختارة. صور البلوكات تعرض سطحها؛ العناصر غير المدعومة تظهر برمز بديل.',style:TextStyle(color:muted,fontSize:12)),
+      const SizedBox(height:10),
+      const Text('صور العناصر: Faithful 64x • faithfulpack.net',style:TextStyle(color:muted,fontSize:11)),
     ]);
   }
 }
 Future<void> _itemDialog(BuildContext c,Map<String,dynamic> item,{Widget? control}) async {
   await showDialog<void>(context:c,builder:(c)=>AlertDialog(
   title:Text(str(item['id'])),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Center(child:Container(
+      width:112,height:112,padding:const EdgeInsets.all(16),
+      decoration:BoxDecoration(color:ink,borderRadius:BorderRadius.circular(16),border:Border.all(color:line)),
+      child:ItemTextureImage(itemId:str(item['id']),size:80,fallbackColor:muted),
+    )),
+    const SizedBox(height:10),
+    Text(resolveItemTexture(str(item['id']))==null?'الصورة غير متاحة لهذا المعرّف':resolveItemTexture(str(item['id']))?.kind==ItemTextureKind.block?'صورة سطح البلوك • Faithful 64x':'Faithful 64x',style:const TextStyle(color:muted,fontSize:11)),
+    const SizedBox(height:10),
     _Field('العدد',str(item['amount'])),
     if(item['maxDurability']!=null)_Field('ضرر المتانة','${str(item['damage'])} / ${str(item['maxDurability'])}'),
     if(item['enchantmentsAvailable']!=true)const Text('التطويرات غير متاحة أو غير مدعومة')
@@ -323,7 +334,7 @@ class _Equipment extends StatelessWidget{
       const Heading('تجهيزات اللاعب','الدروع واليدان'),
       for(final e in {'head':'الرأس','chest':'الصدر','legs':'الساقان','feet':'القدمان','mainhand':'اليد الرئيسية','offhand':'اليد الثانية'}.entries)
         Padding(padding:const EdgeInsets.only(bottom:8),child:Tile(child:ListTile(contentPadding:EdgeInsets.zero,
-          leading:const Icon(Icons.checkroom_outlined),title:Text(e.value),
+          leading:items[e.key]==null||obj(items[e.key])['empty']==true?const Icon(Icons.checkroom_outlined,color:muted):ItemTextureImage(itemId:str(obj(items[e.key])['id']),size:42,fallbackColor:muted),title:Text(e.value),
           subtitle:Text(items[e.key]==null?'غير متاح':obj(items[e.key])['empty']==true?'فارغ':str(obj(items[e.key])['id'])),
           onTap:items[e.key]!=null&&obj(items[e.key])['empty']!=true?()=>_itemDialog(c,obj(items[e.key])):null,
           trailing:items[e.key]!=null&&obj(items[e.key])['empty']!=true?const Icon(Icons.chevron_left):null
