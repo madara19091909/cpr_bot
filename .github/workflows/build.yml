@@ -15,6 +15,7 @@ jobs:
       ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -25,6 +26,15 @@ jobs:
         with:
           flutter-version: '3.35.7'
           channel: stable
+      - name: Require persistent signing key
+        shell: bash
+        run: |
+          for KEY in ANDROID_KEYSTORE_BASE64 ANDROID_STORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!KEY}" ]; then
+              echo "::error::Missing signing secret: $KEY"
+              exit 1
+            fi
+          done
       - name: Prepare Android
         run: |
           flutter config --jdk-dir="$JAVA_HOME"
@@ -35,11 +45,16 @@ jobs:
             rm -rf "$TEMPLATE"
           fi
           python scripts/android_config.py
+          python scripts/prepare_textures.py
           flutter pub get
+      - run: dart run scripts/verify_textures.dart
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build apk --release
+      - run: python scripts/verify_apk_signing.py
       - uses: actions/upload-artifact@v4
         with:
-          name: DAMAR-Android-v0.4-dev2.1
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: DAMAR-Android-v0.4-dev2.2
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/APK-SIGNING-SHA256.txt
           if-no-files-found: error
