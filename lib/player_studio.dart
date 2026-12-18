@@ -6,6 +6,7 @@ import 'admin.dart';
 import 'data.dart';
 import 'design.dart';
 import 'events.dart';
+import 'item_textures.dart';
 
 const studioBridgeVersion='0.4.0-dev.2.1';
 const studioActionLabels=<String,String>{
@@ -177,7 +178,7 @@ class _BlockRankingState extends State<_BlockRanking>{
       if(!widget.supported)const Text('الحدث غير مدعوم في الجسر.',style:TextStyle(color:muted))
       else if(rows.isEmpty)const Text('لم تُسجل أي أحداث بعد.',style:TextStyle(color:muted))
       else for(final r in rows.take(expanded?100:6))Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Column(children:[
-        Row(children:[const Icon(Icons.view_in_ar_outlined,size:16,color:muted),const SizedBox(width:6),Expanded(child:Text(str(r['id']).replaceFirst('minecraft:',''),maxLines:1,overflow:TextOverflow.ellipsis)),Text(_num(r['count']),style:const TextStyle(fontWeight:FontWeight.w800))]),
+        Row(children:[ItemTextureImage(itemId:str(r['id']),size:25,fallbackColor:muted),const SizedBox(width:6),Expanded(child:Text(str(r['id']).replaceFirst('minecraft:',''),maxLines:1,overflow:TextOverflow.ellipsis)),Text(_num(r['count']),style:const TextStyle(fontWeight:FontWeight.w800))]),
         const SizedBox(height:4),LinearProgressIndicator(value:_frac(r['count'],max),minHeight:3,color:accent(c),backgroundColor:line)
       ])),
       if(widget.supported&&widget.other is num&&(widget.other as num)>0)Text('أنواع إضافية غير مفصلة: ${_num(widget.other)}',style:const TextStyle(color:muted,fontSize:12)),
@@ -186,16 +187,6 @@ class _BlockRankingState extends State<_BlockRanking>{
   }
 }
 
-IconData studioItemIcon(String id){
-  final n=id.split(':').last;
-  if(n.contains('sword')||n.contains('axe')||n.contains('shovel')||n.contains('hoe'))return Icons.build_outlined;
-  if(n.contains('helmet')||n.contains('chestplate')||n.contains('leggings')||n.contains('boots')||n.contains('shield'))return Icons.shield_outlined;
-  if(n.contains('potion')||n.contains('bottle'))return Icons.science_outlined;
-  if(n.contains('apple')||n.contains('bread')||n.contains('carrot')||n.contains('potato')||n.contains('beef')||n.contains('fish'))return Icons.restaurant_outlined;
-  if(n.contains('diamond')||n.contains('emerald')||n.contains('quartz')||n.contains('ore'))return Icons.diamond_outlined;
-  if(n.contains('book'))return Icons.menu_book_outlined;
-  return Icons.view_in_ar_outlined;
-}
 class StudioControls extends StatefulWidget{
   final Store store;final String name;final Map<String,dynamic> profile;
   final bool online;final Map<String,dynamic>? slot;
