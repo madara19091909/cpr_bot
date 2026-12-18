@@ -1,7 +1,7 @@
 name: damarccrr
 description: DAMAR Android community and administration
 publish_to: none
-version: 0.4.0-dev.2.1+6
+version: 0.4.0-dev.2.2+7
 environment:
   sdk: '>=3.7.0 <4.0.0'
 dependencies:
@@ -18,3 +18,7 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/item_textures/item/
+    - assets/item_textures/block/
+    - assets/item_textures/LICENSE.txt
