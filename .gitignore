@@ -4,3 +4,20 @@ bridge/CPRBridgeConfig.js
 *.mcpack
 *.mcaddon
 *PRIVATE*.zip
+android/app/cpr-release.jks
+android/app/src/main/res/values/firebase_options.xml
+android/app/google-services.json
+
+# Never commit Android release private material.
+*.jks
+*.keystore
+*.p12
+*.pfx
+android/app/.damar-signing.sha256
+DAMAR-Signing-PRIVATE*/
+ANDROID_KEYSTORE_BASE64.txt
+ANDROID_STORE_PASSWORD.txt
+ANDROID_KEY_PASSWORD.txt
+
+# Expanded from the checked-in texture ZIP by scripts/prepare_textures.py
+assets/item_textures/
