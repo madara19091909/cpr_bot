@@ -9,7 +9,7 @@ on:
         options: [release, patch]
       release_version:
         description: Existing Shorebird release version for patch
-        default: '0.3.0+3'
+        default: '0.4.0-dev.2.2+7'
         required: true
 permissions:
   contents: read
@@ -23,6 +23,7 @@ jobs:
       ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -53,17 +54,24 @@ jobs:
             rm -rf "$TEMPLATE"
           fi
           python scripts/android_config.py
+          python scripts/prepare_textures.py
           flutter pub get
+          dart run scripts/verify_textures.dart
           flutter analyze --no-fatal-infos --no-fatal-warnings
       - uses: shorebirdtech/setup-shorebird@v1
       - name: Release APK
         if: inputs.operation == 'release'
         run: shorebird release android --artifact apk --flutter-version=3.35.7
+      - name: Verify signed APK
+        if: inputs.operation == 'release'
+        run: python scripts/verify_apk_signing.py
       - uses: actions/upload-artifact@v4
         if: inputs.operation == 'release'
         with:
           name: DAMAR-Android-OTA
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/APK-SIGNING-SHA256.txt
           if-no-files-found: error
       - name: Publish patch to staging
         if: inputs.operation == 'patch'
