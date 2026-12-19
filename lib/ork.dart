@@ -93,7 +93,7 @@ class AssetDetails extends StatelessWidget {
                 for (final v in seq(asset['lore'])) Text(str(v)),
                 const SizedBox(height: 8),
                 const Text(
-                  'البيانات الخاصة بالمود قد لا تظهر هنا، لكن يجري نقل الرزمة الأصلية داخل اللعبة دون إعادة إنشائها.',
+                  'البيانات الخاصة بالمود قد لا تظهر هنا، لكن يجري حفظ بيانات الرزمة الأصلية داخل اللعبة، ولا تُنشأ من معرّف العنصر فقط.',
                   style: soft,
                 ),
               ],
@@ -459,6 +459,36 @@ class _MarketState extends State<MarketPage> {
       toast(context, 'تعذر قراءة بيانات الرزمة');
       return;
     }
+    if (l['table'] == true) {
+      final f = await ask(
+        context,
+        'شراء من Shop Table',
+        ['عدد الرزم'],
+        initial: ['1'],
+        numeric: {0},
+        note:
+            'كل رزمة ${units(asset['amount'])} عنصر • ${ork(units(l['price']))} • المتاح ${l['count']} رزمة',
+      );
+      if (!mounted || f == null) return;
+      final n = whole(f.first);
+      if (n < 1 || n > units(l['count'])) {
+        toast(context, 'الكمية غير متاحة');
+        return;
+      }
+      await order(
+        context,
+        s,
+        {
+          'op': 'buy',
+          'id': id,
+          'count': n,
+          'price': units(l['price']),
+          'offer': str(l['offer']),
+        },
+        'شراء ${n * units(asset['amount'])} × ${assetLabel(item, asset)} • ${ork(n * units(l['price']))}؟\nتصل الرزم إلى بريدك.',
+      );
+      return;
+    }
     if (original && !auction) {
       await order(
         context,
@@ -557,6 +587,7 @@ class _MarketState extends State<MarketPage> {
     final item = str(l['item']),
         asset = obj(l['asset']),
         original = originalLot(item);
+    final table = l['table'] == true;
     final mine = l['owner'] == uid,
         expired =
             auction &&
@@ -585,10 +616,36 @@ class _MarketState extends State<MarketPage> {
                     ],
                   ),
                 ),
-                Tag(assetQuantity(item, asset, l['count'])),
+                Tag(
+                  table
+                      ? '× ${units(asset['amount']) * units(l['count'])}'
+                      : assetQuantity(item, asset, l['count']),
+                ),
               ],
             ),
-            if (original) AssetDetails(asset),
+            if (table) ...[
+              gap,
+              Row(
+                children: [
+                  const Icon(Icons.storefront_outlined, size: 18),
+                  const SizedBox(width: 7),
+                  const Text('Shop Table', style: strong),
+                  const Spacer(),
+                  Flexible(
+                    child: Text(
+                      '${l['count']} رزمة متاحة',
+                      style: soft,
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                'كل عملية: ${units(asset['amount'])} عنصر • التسليم إلى البريد',
+                style: soft,
+              ),
+            ],
+            if (original || table) AssetDetails(asset),
             if (auction) ...[
               gap,
               Text(
@@ -603,7 +660,7 @@ class _MarketState extends State<MarketPage> {
               spacing: 10,
               children: [
                 Text(
-                  '${ork(units(l['price']))}${original
+                  '${ork(units(l['price']))}${original || table
                       ? ' / رزمة'
                       : auction
                       ? ''
