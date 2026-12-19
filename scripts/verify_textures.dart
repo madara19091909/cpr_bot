@@ -1,6 +1,6 @@
 import 'dart:io';
-import '../lib/item_texture_catalog.dart';
-import '../lib/item_texture_resolver.dart';
+import 'package:damarccrr/item_texture_catalog.dart';
+import 'package:damarccrr/item_texture_resolver.dart';
 
 void check(bool condition, String reason) {
   if (!condition) throw StateError(reason);
