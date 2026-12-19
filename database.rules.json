@@ -465,6 +465,15 @@
         "$uid": {
           ".read": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid"
         }
+      },
+      "atlasPrivate": {
+        ".read": "(auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        "$dimension": {
+          ".indexOn": [
+            "at"
+          ]
+        }
       }
     }
   }
