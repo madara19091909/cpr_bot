@@ -113,7 +113,9 @@ class AssetDetails extends StatelessWidget {
 
 bool live(Fields pulse) {
   final age = DateTime.now().millisecondsSinceEpoch - units(pulse['at']);
-  return pulse['version'] == 3 && age >= -15000 && age < 30000;
+  return const {3, 4}.contains(pulse['version']) &&
+      age >= -15000 &&
+      age < 30000;
 }
 
 Future<void> pairAccount(BuildContext c, Store s) async {
@@ -719,8 +721,16 @@ class _MarketState extends State<MarketPage> {
             'bankPulse',
             (c, p) => Entry(
               Icons.inventory_2_outlined,
-              p['vaultReady'] == true
+              !live(p)
+                  ? 'الجسر غير متصل حالياً'
+                  : p['vaultReady'] == true
                   ? 'خزنة الرزم الأصلية جاهزة'
+                  : p['vaultState'] == 'not_configured'
+                  ? 'الخزنة تحتاج تهيئة من الإدارة'
+                  : p['vaultState'] == 'unloaded_or_damaged'
+                  ? 'الخزنة غير محملة أو متضررة'
+                  : p['vaultState'] == 'protection_unavailable'
+                  ? 'حماية الخزنة غير متاحة'
                   : 'الخزنة الفعلية غير جاهزة حالياً',
               detail:
                   'أودع رزمة كاملة من يدك داخل اللعبة. عناصر المودات والتطويرات محفوظة؛ لا توجد قائمة أنواع ثابتة.',
