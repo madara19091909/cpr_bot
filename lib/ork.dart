@@ -14,12 +14,11 @@ String latin(String input) {
   return input
       .split('')
       .map(
-        (s) =>
-            nums.contains(s)
-                ? nums.indexOf(s).toString()
-                : s == '٫'
-                ? '.'
-                : s,
+        (s) => nums.contains(s)
+            ? nums.indexOf(s).toString()
+            : s == '٫'
+            ? '.'
+            : s,
       )
       .join();
 }
@@ -49,6 +48,69 @@ int slots(Fields a) {
   return items.values.fold(0, (s, n) => s + ((units(n) + 63) ~/ 64));
 }
 
+bool originalLot(String id) => RegExp(r'^LR[0-9]{12,}$').hasMatch(id);
+String assetId(String key, Fields asset) => str(asset['id'], key);
+String assetLabel(String key, Fields asset) {
+  final type = assetId(key, asset);
+  return str(asset['name'], type).replaceAll('_', ' ');
+}
+
+String assetQuantity(String key, Fields asset, Object? count) =>
+    originalLot(key) ? '× ${units(asset['amount'])}' : '× ${units(count)}';
+
+class AssetDetails extends StatelessWidget {
+  final Fields asset;
+  const AssetDetails(this.asset, {super.key});
+  @override
+  Widget build(BuildContext c) {
+    if (asset.isEmpty) return const SizedBox.shrink();
+    return TextButton.icon(
+      icon: const Icon(Icons.info_outline, size: 17),
+      label: const Text('تفاصيل الرزمة الأصلية'),
+      onPressed: () => showDialog<void>(
+        context: c,
+        builder: (d) => AlertDialog(
+          title: Text(assetLabel(str(asset['id']), asset)),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(
+                  str(asset['id']),
+                  textDirection: TextDirection.ltr,
+                ),
+                Text('الكمية الأصلية: ${units(asset['amount'])}'),
+                if (asset['maxDurability'] is int)
+                  Text(
+                    'المتانة: ${units(asset['maxDurability']) - units(asset['damage'])} / ${units(asset['maxDurability'])}',
+                  ),
+                if (asset['enchantmentsAvailable'] != true)
+                  const Text(
+                    'بيانات التطويرات غير متاحة للعرض؛ الرزمة نفسها محفوظة.',
+                  ),
+                for (final e in seq(asset['enchantments']))
+                  Text('${obj(e)['id']} • ${obj(e)['level']}'),
+                for (final v in seq(asset['lore'])) Text(str(v)),
+                const SizedBox(height: 8),
+                const Text(
+                  'البيانات الخاصة بالمود قد لا تظهر هنا، لكن يجري نقل الرزمة الأصلية داخل اللعبة دون إعادة إنشائها.',
+                  style: soft,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d),
+              child: const Text('إغلاق'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 bool live(Fields pulse) {
   final age = DateTime.now().millisecondsSinceEpoch - units(pulse['at']);
   return pulse['version'] == 3 && age >= -15000 && age < 30000;
@@ -57,11 +119,10 @@ bool live(Fields pulse) {
 Future<void> pairAccount(BuildContext c, Store s) async {
   try {
     final random = Random.secure(), uid = s.uid;
-    final token =
-        List.generate(
-          16,
-          (_) => random.nextInt(16).toRadixString(16),
-        ).join().toUpperCase();
+    final token = List.generate(
+      16,
+      (_) => random.nextInt(16).toRadixString(16),
+    ).join().toUpperCase();
     await s.ref('pairing/$uid').set({
       'token': token,
       'at': ServerValue.timestamp,
@@ -69,41 +130,39 @@ Future<void> pairAccount(BuildContext c, Store s) async {
     if (!c.mounted) return;
     await showDialog<void>(
       context: c,
-      builder:
-          (d) => AlertDialog(
-            title: const Text('رمز ربط اللاعب'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'افتح الصراف داخل العالم وأدخل الرمز خلال ٥ دقائق. تأكّد من اسم الحساب قبل الموافقة. لا تشارك الرمز مع أي شخص.',
-                ),
-                gap,
-                SelectableText(
-                  token,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                    letterSpacing: 1,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: accent(c),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed:
-                      () => Clipboard.setData(ClipboardData(text: token)),
-                  icon: const Icon(Icons.copy),
-                  label: const Text('نسخ الرمز'),
-                ),
-              ],
+      builder: (d) => AlertDialog(
+        title: const Text('رمز ربط اللاعب'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'افتح الصراف داخل العالم وأدخل الرمز خلال ٥ دقائق. تأكّد من اسم الحساب قبل الموافقة. لا تشارك الرمز مع أي شخص.',
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(d),
-                child: const Text('إغلاق'),
+            gap,
+            SelectableText(
+              token,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                letterSpacing: 1,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: accent(c),
               ),
-            ],
+            ),
+            TextButton.icon(
+              onPressed: () => Clipboard.setData(ClipboardData(text: token)),
+              icon: const Icon(Icons.copy),
+              label: const Text('نسخ الرمز'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('إغلاق'),
           ),
+        ],
+      ),
     );
   } catch (e) {
     if (c.mounted) toast(c, explain(e));
@@ -287,26 +346,25 @@ class _MarketState extends State<MarketPage> {
       final to = await showModalBottomSheet<String>(
         context: context,
         showDragHandle: true,
-        builder:
-            (c) => SafeArea(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('اختر حساب اللعبة المستلم', style: strong),
-                  ),
-                  if (names.isEmpty)
-                    const ListTile(title: Text('ماكو حسابات مرتبطة ثانية')),
-                  for (final e in names.entries)
-                    ListTile(
-                      title: Text(str(e.value)),
-                      subtitle: Text(e.key, style: soft),
-                      onTap: () => Navigator.pop(c, e.key),
-                    ),
-                ],
+        builder: (c) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('اختر حساب اللعبة المستلم', style: strong),
               ),
-            ),
+              if (names.isEmpty)
+                const ListTile(title: Text('ماكو حسابات مرتبطة ثانية')),
+              for (final e in names.entries)
+                ListTile(
+                  title: Text(str(e.value)),
+                  subtitle: Text(e.key, style: soft),
+                  onTap: () => Navigator.pop(c, e.key),
+                ),
+            ],
+          ),
+        ),
       );
       if (to == null || !mounted) return;
       final fields = await ask(
@@ -333,28 +391,40 @@ class _MarketState extends State<MarketPage> {
     }
   }
 
-  Future<void> offer(String item, int max, bool auction) async {
+  Future<void> offer(String item, int max, bool auction, Fields asset) async {
+    final original = originalLot(item);
+    if (original && asset.isEmpty) {
+      toast(context, 'تعذر قراءة بيانات الرزمة');
+      return;
+    }
     final fields = await ask(
       context,
       auction ? 'مزاد جديد' : 'عرض في متجري',
       [
-        'الكمية • المتاح $max',
-        auction ? 'سعر البداية للمجموعة' : 'سعر القطعة',
+        if (!original) 'الكمية • المتاح $max',
+        original
+            ? 'سعر الرزمة كاملة'
+            : auction
+            ? 'سعر البداية للمجموعة'
+            : 'سعر القطعة',
         if (auction) ...['الزيادة الدنيا', 'المدة بالدقائق'],
       ],
       initial: [
-        '1',
+        if (!original) '1',
         '',
         if (auction) ...['0.10', '60'],
       ],
       numeric: {0, 1, 2, 3},
-      note: item.replaceAll('_', ' '),
+      note: original
+          ? '${assetLabel(item, asset)} • ${units(asset['amount'])} عنصر • رزمة أصلية غير قابلة للتجزئة'
+          : assetLabel(item, asset),
     );
     if (fields == null || !mounted) return;
-    final count = whole(fields[0]),
-        price = amount(fields[1]),
-        step = auction ? amount(fields[2]) : 0,
-        minutes = auction ? whole(fields[3]) : 0;
+    final i = original ? 0 : 1;
+    final count = original ? 1 : whole(fields[0]),
+        price = amount(fields[i]),
+        step = auction ? amount(fields[i + 1]) : 0,
+        minutes = auction ? whole(fields[i + 2]) : 0;
     if (count < 1 ||
         count > max ||
         count > 3456 ||
@@ -373,21 +443,40 @@ class _MarketState extends State<MarketPage> {
         'price': price,
         if (auction) ...{'step': step, 'minutes': minutes},
       },
-      '$item × $count\n${ork(price)} ${auction ? 'للمجموعة • $minutes دقيقة' : 'للقطعة'}',
+      '${assetLabel(item, asset)} ${assetQuantity(item, asset, count)}\n${ork(price)} ${original
+          ? 'للرزمة كاملة'
+          : auction
+          ? 'للمجموعة'
+          : 'للقطعة'}',
     );
   }
 
   Future<void> buy(String id, Fields l, bool auction) async {
+    final item = str(l['item']),
+        asset = obj(l['asset']),
+        original = originalLot(item);
+    if (original && asset.isEmpty) {
+      toast(context, 'تعذر قراءة بيانات الرزمة');
+      return;
+    }
+    if (original && !auction) {
+      await order(
+        context,
+        s,
+        {'op': 'buy', 'id': id, 'count': 1, 'price': units(l['price'])},
+        'شراء الرزمة الأصلية ${assetLabel(item, asset)} ${assetQuantity(item, asset, 1)}\n${ork(units(l['price']))} للرزمة كاملة؟',
+      );
+      return;
+    }
     final value = units(l['price']),
         minBid = value + (units(l['bids']) > 0 ? units(l['step']) : 0);
     final f = await ask(
       context,
       auction ? 'مزايدة' : 'شراء من ${l['name']}',
       [auction ? 'قيمة المزايدة بالأورك' : 'الكمية'],
-      note:
-          auction
-              ? 'الحد الأدنى ${ork(minBid)} • تُحجز المساحة والمبلغ إلى أن تُزاوَد أو ينتهي المزاد.'
-              : 'المتاح ${l['count']} • ${ork(value)} للواحدة',
+      note: auction
+          ? 'الحد الأدنى ${ork(minBid)} • تُحجز المساحة والمبلغ إلى أن تُزاوَد أو ينتهي المزاد.'
+          : 'المتاح ${l['count']} • ${ork(value)} للواحدة',
       initial: [auction ? (minBid / 100).toStringAsFixed(2) : '1'],
       numeric: {0},
     );
@@ -402,7 +491,7 @@ class _MarketState extends State<MarketPage> {
       context,
       s,
       {'op': auction ? 'bid' : 'buy', 'id': id, 'count': q, 'price': v},
-      "${auction ? 'حجز' : 'شراء'} ${l['item']} × $q\n${ork(auction ? v : v * q)}",
+      "${auction ? 'حجز' : 'شراء'} ${assetLabel(item, asset)} ${assetQuantity(item, asset, q)}\n${ork(auction ? v : v * q)}",
     );
   }
 
@@ -410,16 +499,15 @@ class _MarketState extends State<MarketPage> {
     s,
     'ork/shops',
     (c, shops) => Watch(s, 'ork/market', (c, market) {
-      final rows =
-          newest(market).where((e) {
-            final l = obj(e.value);
-            return (l['ends'] != null) == auction &&
-                (owner.isEmpty || l['owner'] == owner) &&
-                '${l['item']} ${l['name']} ${obj(shops[l['owner']])['name']}'
-                    .replaceAll('_', ' ')
-                    .toLowerCase()
-                    .contains(filter.toLowerCase().trim());
-          }).toList();
+      final rows = newest(market).where((e) {
+        final l = obj(e.value);
+        return (l['ends'] != null) == auction &&
+            (owner.isEmpty || l['owner'] == owner) &&
+            '${assetId(str(l['item']), obj(l['asset']))} ${assetLabel(str(l['item']), obj(l['asset']))} ${l['name']} ${obj(shops[l['owner']])['name']}'
+                .replaceAll('_', ' ')
+                .toLowerCase()
+                .contains(filter.toLowerCase().trim());
+      }).toList();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -447,8 +535,8 @@ class _MarketState extends State<MarketPage> {
                       child: ChoiceChip(
                         label: Text(str(obj(e.value)['name'])),
                         selected: owner == e.key,
-                        onSelected:
-                            (v) => setState(() => owner = v ? e.key : ''),
+                        onSelected: (v) =>
+                            setState(() => owner = v ? e.key : ''),
                       ),
                     ),
                 ],
@@ -466,6 +554,9 @@ class _MarketState extends State<MarketPage> {
     }),
   );
   Widget listing(String id, Fields l, Fields shops, bool auction) {
+    final item = str(l['item']),
+        asset = obj(l['asset']),
+        original = originalLot(item);
     final mine = l['owner'] == uid,
         expired =
             auction &&
@@ -478,13 +569,13 @@ class _MarketState extends State<MarketPage> {
           children: [
             Row(
               children: [
-                ItemTextureImage(itemId: str(l['item']), size: 48),
+                ItemTextureImage(itemId: assetId(item, asset), size: 48),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(str(l['item']).replaceAll('_', ' '), style: strong),
+                      Text(assetLabel(item, asset), style: strong),
                       Text(
                         auction
                             ? str(l['name'])
@@ -494,9 +585,10 @@ class _MarketState extends State<MarketPage> {
                     ],
                   ),
                 ),
-                Tag('× ${l['count']}'),
+                Tag(assetQuantity(item, asset, l['count'])),
               ],
             ),
+            if (original) AssetDetails(asset),
             if (auction) ...[
               gap,
               Text(
@@ -511,7 +603,11 @@ class _MarketState extends State<MarketPage> {
               spacing: 10,
               children: [
                 Text(
-                  '${ork(units(l['price']))}${auction ? '' : ' / قطعة'}',
+                  '${ork(units(l['price']))}${original
+                      ? ' / رزمة'
+                      : auction
+                      ? ''
+                      : ' / قطعة'}',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     color: accent(context),
@@ -519,15 +615,12 @@ class _MarketState extends State<MarketPage> {
                 ),
                 if (mine)
                   TextButton(
-                    onPressed:
-                        units(l['bids']) > 0
-                            ? null
-                            : () => order(
-                              context,
-                              s,
-                              {'op': 'cancel', 'id': id},
-                              'سحب العرض وإرجاع الكمية المتبقية إلى المستودع؟',
-                            ),
+                    onPressed: units(l['bids']) > 0
+                        ? null
+                        : () => order(context, s, {
+                            'op': 'cancel',
+                            'id': id,
+                          }, 'سحب العرض وإرجاع الكمية المتبقية إلى المستودع؟'),
                     child: const Text('سحب العرض'),
                   )
                 else
@@ -551,6 +644,7 @@ class _MarketState extends State<MarketPage> {
 
   Widget bag(Fields a, bool mail) {
     final stock = obj(a[mail ? 'mail' : 'vault']),
+        assets = obj(a['assets']),
         enabled = a['shopStatus'] == 'approved';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -563,11 +657,17 @@ class _MarketState extends State<MarketPage> {
         ),
         gap,
         if (!mail)
-          Entry(
-            Icons.inventory_2_outlined,
-            'قائمة الموارد المدعومة',
-            detail: '${allowedGoods.length} نوعاً في هذا الإصدار',
-            onTap: catalog,
+          Watch(
+            s,
+            'bankPulse',
+            (c, p) => Entry(
+              Icons.inventory_2_outlined,
+              p['vaultReady'] == true
+                  ? 'خزنة الرزم الأصلية جاهزة'
+                  : 'الخزنة الفعلية غير جاهزة حالياً',
+              detail:
+                  'أودع رزمة كاملة من يدك داخل اللعبة. عناصر المودات والتطويرات محفوظة؛ لا توجد قائمة أنواع ثابتة.',
+            ),
           ),
         if (mail)
           Entry(
@@ -575,31 +675,29 @@ class _MarketState extends State<MarketPage> {
             a['box'] == null
                 ? 'البريد غير مربوط بصندوق بعد'
                 : 'الصندوق الأزرق مرتبط',
-            detail:
-                a['box'] == null
-                    ? 'سجّل صندوقك أول مرة داخل العالم. أغراضك تنتظرك هنا.'
-                    : str(a['box']),
+            detail: a['box'] == null
+                ? 'سجّل صندوقك أول مرة داخل العالم. أغراضك تنتظرك هنا.'
+                : str(a['box']),
           ),
         if (!mail && !enabled)
           OutlinedButton.icon(
-            onPressed:
-                a['shopStatus'] == 'pending'
-                    ? null
-                    : () async {
-                      final f = await ask(
-                        context,
-                        'طلب تصريح متجر',
-                        ['اسم المتجر', 'وصف قصير'],
-                        lengths: [32, 120],
-                      );
-                      if (f != null && mounted) {
-                        await order(context, s, {
-                          'op': 'apply',
-                          'name': f.first,
-                          'about': f.last,
-                        }, 'تقديم متجر ${f.first} للإدارة؟');
-                      }
-                    },
+            onPressed: a['shopStatus'] == 'pending'
+                ? null
+                : () async {
+                    final f = await ask(
+                      context,
+                      'طلب تصريح متجر',
+                      ['اسم المتجر', 'وصف قصير'],
+                      lengths: [32, 120],
+                    );
+                    if (f != null && mounted) {
+                      await order(context, s, {
+                        'op': 'apply',
+                        'name': f.first,
+                        'about': f.last,
+                      }, 'تقديم متجر ${f.first} للإدارة؟');
+                    }
+                  },
             icon: const Icon(Icons.storefront),
             label: Text(
               a['shopStatus'] == 'pending'
@@ -623,23 +721,37 @@ class _MarketState extends State<MarketPage> {
                 children: [
                   Row(
                     children: [
-                      ItemTextureImage(itemId: e.key),
+                      ItemTextureImage(
+                        itemId: assetId(e.key, obj(assets[e.key])),
+                      ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(e.key.replaceAll('_', ' '))),
-                      Tag('× ${e.value}'),
+                      Expanded(
+                        child: Text(assetLabel(e.key, obj(assets[e.key]))),
+                      ),
+                      Tag(assetQuantity(e.key, obj(assets[e.key]), e.value)),
                     ],
                   ),
+                  if (originalLot(e.key)) AssetDetails(obj(assets[e.key])),
                   if (!mail)
                     Wrap(
                       children: [
                         TextButton(
-                          onPressed: () => offer(e.key, units(e.value), true),
+                          onPressed: () => offer(
+                            e.key,
+                            units(e.value),
+                            true,
+                            obj(assets[e.key]),
+                          ),
                           child: const Text('إنشاء مزاد'),
                         ),
                         if (enabled)
                           TextButton(
-                            onPressed:
-                                () => offer(e.key, units(e.value), false),
+                            onPressed: () => offer(
+                              e.key,
+                              units(e.value),
+                              false,
+                              obj(assets[e.key]),
+                            ),
                             child: const Text('عرض للبيع'),
                           ),
                       ],
@@ -652,35 +764,10 @@ class _MarketState extends State<MarketPage> {
           for (final h in obj(a['holds']).values)
             Entry(
               Icons.lock_clock,
-              'حجز مزاد • ${obj(h)['item']}',
+              'حجز مزاد • ${assetLabel(str(obj(h)['item']), obj(obj(h)['asset']))}',
               detail: ork(units(obj(h)['price'])),
             ),
       ],
-    );
-  }
-
-  void catalog() {
-    openPage(
-      context,
-      'موارد المستودع',
-      ListView.builder(
-        padding: inset,
-        itemCount: allowedGoods.length + 1,
-        itemBuilder: (c, i) {
-          if (i == 0) {
-            return const Heading(
-              'العناصر المدعومة',
-              'الموارد العادية التي تتكدس إلى 64 فقط. لا تودع عنصراً مسمّى أو معدلاً. اختره في يدك داخل اللعبة وافتح المستودع.',
-            );
-          }
-          final id = allowedGoods[i - 1];
-          return ListTile(
-            leading: ItemTextureImage(itemId: id),
-            title: Text(id.replaceAll('_', ' ')),
-            subtitle: Text('minecraft:$id', style: soft),
-          );
-        },
-      ),
     );
   }
 
@@ -723,23 +810,21 @@ class _MarketState extends State<MarketPage> {
             units(l['value']) == 0 ? '' : ork(units(l['value'])),
             textDirection: TextDirection.ltr,
           ),
-          onTap:
-              () => showDialog<void>(
-                context: context,
-                builder:
-                    (d) => AlertDialog(
-                      title: Text(str(l['ref'])),
-                      content: SelectableText(
-                        'الرصيد بعد العملية ${ork(units(l['balance']))}\n${str(l['item'], '')} ${units(l['count']) == 0 ? '' : '× ${l['count']}'}\n${str(l['other'], '')}',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(d),
-                          child: const Text('إغلاق'),
-                        ),
-                      ],
-                    ),
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (d) => AlertDialog(
+              title: Text(str(l['ref'])),
+              content: SelectableText(
+                'الرصيد بعد العملية ${ork(units(l['balance']))}\n${assetLabel(str(l['item'], ''), obj(l['asset']))} ${units(l['count']) == 0 ? '' : assetQuantity(str(l['item']), obj(l['asset']), l['count'])}\n${str(l['other'], '')}',
               ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(d),
+                  child: const Text('إغلاق'),
+                ),
+              ],
+            ),
+          ),
         ),
         const Divider(height: 1),
       ],
@@ -784,50 +869,46 @@ class _MarketState extends State<MarketPage> {
         Watch(
           s,
           'ork/results/$uid',
-          (c, r) =>
-              r.isEmpty
-                  ? const SizedBox.shrink()
-                  : Text(
-                    'آخر طلب • ${r['message']} • ${clock(r['at'])}',
-                    style: TextStyle(
-                      color: r['ok'] == true ? muted : crimson,
-                      fontSize: 12,
-                    ),
+          (c, r) => r.isEmpty
+              ? const SizedBox.shrink()
+              : Text(
+                  'آخر طلب • ${r['message']} • ${clock(r['at'])}',
+                  style: TextStyle(
+                    color: r['ok'] == true ? muted : crimson,
+                    fontSize: 12,
                   ),
+                ),
         ),
         Watch(
           s,
           'orkQueue/$uid',
-          (c, q) =>
-              q.isEmpty
-                  ? const SizedBox.shrink()
-                  : const Text('بانتظار معالجة الجسر…', style: soft),
+          (c, q) => q.isEmpty
+              ? const SizedBox.shrink()
+              : const Text('بانتظار معالجة الجسر…', style: soft),
         ),
         gap,
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final e
-                  in [
-                    'المتاجر',
-                    'المزاد',
-                    'بريدي',
-                    'مستودعي',
-                    'السجل',
-                  ].asMap().entries)
+              for (final e in [
+                'المتاجر',
+                'المزاد',
+                'بريدي',
+                'مستودعي',
+                'السجل',
+              ].asMap().entries)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: 7),
                   child: ChoiceChip(
                     showCheckmark: false,
                     label: Text(e.value),
                     selected: tab == e.key,
-                    onSelected:
-                        (_) => setState(() {
-                          tab = e.key;
-                          filter = '';
-                          owner = '';
-                        }),
+                    onSelected: (_) => setState(() {
+                      tab = e.key;
+                      filter = '';
+                      owner = '';
+                    }),
                   ),
                 ),
             ],
@@ -903,15 +984,14 @@ class BankOffice extends StatelessWidget {
                         children: [
                           for (final yes in [true, false])
                             TextButton(
-                              onPressed:
-                                  () => order(
-                                    c,
-                                    s,
-                                    {'op': 'permit', 'yes': yes, 'to': e.key},
-                                    yes
-                                        ? 'منح التصريح؟'
-                                        : 'إيقاف المتجر وإرجاع السلع المعروضة؟',
-                                  ),
+                              onPressed: () => order(
+                                c,
+                                s,
+                                {'op': 'permit', 'yes': yes, 'to': e.key},
+                                yes
+                                    ? 'منح التصريح؟'
+                                    : 'إيقاف المتجر وإرجاع السلع المعروضة؟',
+                              ),
                               child: Text(yes ? 'موافقة' : 'رفض أو إيقاف'),
                             ),
                         ],
@@ -955,17 +1035,15 @@ class BankOffice extends StatelessWidget {
               ListTile(
                 title: Text(str(e.value)),
                 trailing: PopupMenuButton<bool>(
-                  onSelected:
-                      (v) => order(c, s, {
-                        'op': 'freeze',
-                        'yes': v,
-                        'to': e.key,
-                      }, '${v ? 'تجميد' : 'فك تجميد'} محفظة ${e.value}؟'),
-                  itemBuilder:
-                      (_) => const [
-                        PopupMenuItem(value: true, child: Text('تجميد')),
-                        PopupMenuItem(value: false, child: Text('فك التجميد')),
-                      ],
+                  onSelected: (v) => order(c, s, {
+                    'op': 'freeze',
+                    'yes': v,
+                    'to': e.key,
+                  }, '${v ? 'تجميد' : 'فك تجميد'} محفظة ${e.value}؟'),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: true, child: Text('تجميد')),
+                    PopupMenuItem(value: false, child: Text('فك التجميد')),
+                  ],
                 ),
               ),
           ],
@@ -979,89 +1057,3 @@ class BankOffice extends StatelessWidget {
     ],
   );
 }
-
-// Matches the bridge whitelist. Inventory checks are enforced by the bridge.
-const allowedGoods = <String>[
-  'acacia_log',
-  'acacia_planks',
-  'amethyst_shard',
-  'ancient_debris',
-  'apple',
-  'bamboo',
-  'beetroot',
-  'birch_log',
-  'birch_planks',
-  'black_concrete',
-  'black_wool',
-  'blaze_rod',
-  'bone',
-  'book',
-  'bread',
-  'bricks',
-  'carrot',
-  'charcoal',
-  'cherry_log',
-  'cherry_planks',
-  'clay',
-  'coal',
-  'cobbled_deepslate',
-  'cobblestone',
-  'copper_ingot',
-  'crying_obsidian',
-  'dark_oak_log',
-  'dark_oak_planks',
-  'deepslate',
-  'diamond',
-  'diamond_block',
-  'dirt',
-  'emerald',
-  'emerald_block',
-  'end_rod',
-  'glass',
-  'glowstone_dust',
-  'gold_block',
-  'gold_ingot',
-  'gold_nugget',
-  'golden_apple',
-  'golden_carrot',
-  'gravel',
-  'gunpowder',
-  'honeycomb',
-  'iron_block',
-  'iron_ingot',
-  'iron_nugget',
-  'jungle_log',
-  'jungle_planks',
-  'lantern',
-  'lapis_lazuli',
-  'leather',
-  'netherite_block',
-  'netherite_ingot',
-  'oak_log',
-  'oak_planks',
-  'obsidian',
-  'paper',
-  'potato',
-  'quartz',
-  'raw_copper',
-  'raw_gold',
-  'raw_iron',
-  'redstone',
-  'redstone_block',
-  'rotten_flesh',
-  'sand',
-  'sandstone',
-  'slime_ball',
-  'snow_block',
-  'spruce_log',
-  'spruce_planks',
-  'stone',
-  'stone_bricks',
-  'string',
-  'sugar_cane',
-  'terracotta',
-  'torch',
-  'wheat',
-  'white_concrete',
-  'white_wool',
-];
