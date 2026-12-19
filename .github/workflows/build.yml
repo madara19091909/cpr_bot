@@ -44,16 +44,18 @@ jobs:
             cp -R "$TEMPLATE/android" ./android
             rm -rf "$TEMPLATE"
           fi
+          python scripts/install_phone.py
           python scripts/android_config.py
           python scripts/prepare_textures.py
           flutter pub get
       - run: dart run scripts/verify_textures.dart
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test test/damar_test.dart
       - run: flutter build apk --release
       - run: python scripts/verify_apk_signing.py --sign-if-needed
       - uses: actions/upload-artifact@v4
         with:
-          name: DAMAR-Android-v0.4-dev2.2
+          name: DAMAR-Android-v0.4-dev2.3
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/flutter-apk/APK-SIGNING-SHA256.txt
