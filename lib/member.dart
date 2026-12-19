@@ -537,9 +537,8 @@ class _AppRecordState extends State<AppRecord> {
                       Medal('صوت المجتمع', n, 50),
                       Medal('عين المصوّر', photos, 3),
                       Medal('أول فوز', wins, 1),
-                      ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        title: const Text('المشاركة في النادي', style: strong),
+                      ClubParticipationTile(
+                        uid: widget.uid,
                         children: [
                           DataView(
                             query: proposals,
@@ -607,6 +606,27 @@ class _AppRecordState extends State<AppRecord> {
                 );
               }),
         ),
+  );
+}
+
+// The containing profile ListView persists a double scroll offset.
+// The expansion state must not use the same PageStorage identifier.
+class ClubParticipationTile extends StatelessWidget {
+  final String uid;
+  final List<Widget> children;
+
+  const ClubParticipationTile({
+    super.key,
+    required this.uid,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    key: PageStorageKey<String>('club-participation/$uid'),
+    tilePadding: EdgeInsets.zero,
+    title: const Text('المشاركة في النادي', style: strong),
+    children: children,
   );
 }
 
