@@ -25,11 +25,12 @@ def normalize_digest(value):
 
 
 def signer_digests(output):
+    # Account for legacy numbered signer labels, and SDK-range signer labels
+    # emitted by newer apksigner builds. Never match source-stamp or public-key
+    # digests, which are not the APK's application-signing certificate.
     values = re.findall(
         r'^[ \t]*(?:V\d+(?:\.\d+)?[ \t]+)?Signer(?:[ \t]+#\d+|[ \t]+\([^\r\n]*\))?[ \t]*:?[ \t]+certificate[ \t]+SHA-256[ \t]+digest:[ \t]*([0-9a-fA-F:]+)[ \t]*$',
-        output,
-        re.M
-    )
+        output, re.M)
     return {normalize_digest(v) for v in values}
 
 
