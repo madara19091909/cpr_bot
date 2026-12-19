@@ -35,7 +35,7 @@ ThemeData design(Color primary) => ThemeData(
     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: primary,width:1.4))),
   filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
     minimumSize: const Size(0,50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-    textStyle: const TextStyle(fontWeight: FontWeight.w800,fontSize:14))),
+    textStyle: const TextStyle(fontWeight: FontWeight.w800,fontSize:14,fontFamilyFallback:['Noto Sans Arabic','sans-serif']))),
   dividerColor: line,
   chipTheme: ChipThemeData(backgroundColor: panel, selectedColor: primary.withValues(alpha:.20), side: const BorderSide(color: line), labelStyle: const TextStyle(color:white)),
   snackBarTheme: const SnackBarThemeData(backgroundColor: panel, contentTextStyle: TextStyle(color:white), behavior: SnackBarBehavior.floating),
