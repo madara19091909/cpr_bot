@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/damar_tap" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical|right" android:padding="12dp" android:background="@drawable/damar_tile">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DAMAR CONTROL" android:textSize="11sp" android:textStyle="bold" android:textColor="#E65D65" />
+    <TextView android:id="@+id/damar_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="17sp" android:textStyle="bold" android:textColor="#FAFAFA" />
+    <TextView android:id="@+id/damar_stamp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#BBBBBB" />
+</LinearLayout>
