@@ -9,7 +9,7 @@ on:
         options: [release, patch]
       release_version:
         description: Existing Shorebird release version for patch
-        default: '0.4.0-dev.2.2+7'
+        default: '0.4.0-dev.2.3+8'
         required: true
 permissions:
   contents: read
@@ -53,6 +53,7 @@ jobs:
             cp -R "$TEMPLATE/android" ./android
             rm -rf "$TEMPLATE"
           fi
+          python scripts/install_phone.py
           python scripts/android_config.py
           python scripts/prepare_textures.py
           flutter pub get
