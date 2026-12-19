@@ -12,7 +12,7 @@
         }
       },
       "profiles": {
-        ".read": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
+        ".read": "(auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && !data.exists() && newData.exists()",
@@ -48,7 +48,11 @@
           "replyId": {
             ".validate": "newData.isString() && newData.val().length <= 120"
           }
-        }
+        },
+        ".indexOn": [
+          "uid",
+          "at"
+        ]
       },
       "reports": {
         ".read": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
@@ -127,6 +131,339 @@
           ".indexOn": [
             "until"
           ]
+        }
+      },
+      "directory": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        "$uid": {
+          ".write": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid",
+          ".validate": "newData.isString() && newData.val() === root.child('cpr/profiles').child($uid).child('name').val()"
+        }
+      },
+      "cards": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$uid": {
+          ".write": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['bio', 'share'])",
+          "bio": {
+            ".validate": "newData.isString() && newData.val().length <= 150"
+          },
+          "share": {
+            ".validate": "newData.isBoolean()"
+          },
+          "accent": {
+            ".validate": "newData.isNumber() && newData.val()>=0 && newData.val()<=2"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "covers": {
+        "$uid": {
+          ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+          ".write": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 180000"
+        }
+      },
+      "joined": {
+        "$uid": {
+          ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+          ".write": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid && !data.exists() && newData.exists()",
+          ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+        }
+      },
+      "playerStats": {
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        "$uid": {
+          ".read": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && (auth.uid === $uid || root.child('cpr/cards').child($uid).child('share').val() === true)"
+        }
+      },
+      "playerNames": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'"
+      },
+      "bankPulse": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'"
+      },
+      "activity": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'"
+      },
+      "pairing": {
+        ".read": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        ".indexOn": [
+          "token"
+        ],
+        "$uid": {
+          ".read": "((auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid) || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
+          ".write": "((auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid) || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
+          ".validate": "newData.hasChildren(['token', 'at'])",
+          "token": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-F0-9]{16}$/)"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "ork": {
+        ".read": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        ".write": "(auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge') && newData.exists() && newData.child('rev').isNumber() && ((!data.exists() && newData.child('rev').val() === 1) || newData.child('rev').val() === data.child('rev').val()+1)",
+        "accounts": {
+          "$uid": {
+            ".read": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid"
+          }
+        },
+        "results": {
+          "$uid": {
+            ".read": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid"
+          }
+        },
+        "market": {
+          ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()"
+        },
+        "shops": {
+          ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()"
+        },
+        "permits": {
+          ".read": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'"
+        },
+        "reviews": {
+          ".read": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'"
+        },
+        "minted": {
+          ".read": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'"
+        }
+      },
+      "orkHistory": {
+        ".read": "(auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
+        "$uid": {
+          ".read": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid",
+          "$id": {
+            ".write": "(auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge') && !data.exists() && newData.exists()"
+          }
+        }
+      },
+      "orkQueue": {
+        ".read": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        ".indexOn": [
+          "at"
+        ],
+        "$uid": {
+          ".read": "((auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid) || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
+          ".write": "(auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge') || (((auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid) && !data.exists() && newData.exists() && $uid.matches(/^[A-Za-z0-9_-]{1,128}$/) && $uid !== \"constructor\" && $uid !== \"__proto__\" && root.child('cpr/bankPulse/at').val() > now - 30000)",
+          ".validate": "newData.hasChildren(['n', 'payload', 'at'])",
+          "n": {
+            ".validate": "newData.isNumber() && ((!root.child('cpr/ork/results').child(auth.uid).child('n').exists() && newData.val() === 1) || newData.val() === root.child('cpr/ork/results').child(auth.uid).child('n').val()+1)"
+          },
+          "payload": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1024"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "badges": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$uid": {
+          "$id": {
+            ".write": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
+            ".validate": "newData.hasChildren(['title', 'at'])",
+            "title": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 52"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "suggestions": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$id": {
+          ".write": "((auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && !data.exists() && newData.exists() && newData.child('state').val() === 'pending') || ((auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') && !newData.exists())",
+          ".validate": "newData.hasChildren(['uid', 'text', 'at', 'state'])",
+          "uid": {
+            ".validate": "(data.exists() && newData.val()===data.val()) || (!data.exists() && newData.val()===auth.uid)"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 250"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+          },
+          "state": {
+            ".validate": "newData.val()==='pending' || newData.val()==='accepted' || newData.val()==='rejected' || newData.val()==='working' || newData.val()==='done'",
+            ".write": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin' && data.exists() && newData.exists()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        ".indexOn": [
+          "uid"
+        ]
+      },
+      "polls": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$id": {
+          ".write": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
+          ".validate": "newData.hasChildren(['title', 'left', 'right', 'until', 'at'])",
+          "title": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+          },
+          "left": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+          },
+          "right": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+          },
+          "until": {
+            ".validate": "newData.isNumber() && newData.val()>now"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "votes": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$id": {
+          "$uid": {
+            ".write": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid && !data.exists() && newData.exists() && root.child('cpr/polls').child($id).child('until').val()>now",
+            ".validate": "newData.val()==='left' || newData.val()==='right'"
+          }
+        }
+      },
+      "events": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$id": {
+          ".write": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
+          ".validate": "newData.hasChildren(['title', 'until', 'at'])",
+          "title": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+          },
+          "until": {
+            ".validate": "newData.isNumber() && newData.val()>now"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "attendees": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$id": {
+          "$uid": {
+            ".write": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid && root.child('cpr/events').child($id).child('until').val()>now",
+            ".validate": "newData.val()===true"
+          }
+        }
+      },
+      "winners": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$id": {
+          ".write": "(auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') && !data.exists() && newData.exists() && root.child(\"cpr/events\").child($id).child(\"until\").val() <= now",
+          ".validate": "newData.isString() && root.child('cpr/attendees').child($id).child(newData.val()).val() === true"
+        }
+      },
+      "galleryReview": {
+        ".read": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
+        "$id": {
+          ".write": "((auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && !data.exists() && newData.exists()) || ((auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') && !newData.exists())",
+          ".validate": "newData.hasChildren(['uid', 'text', 'image', 'at'])",
+          "uid": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 110"
+          },
+          "image": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 190000"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "gallery": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        ".write": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
+        ".indexOn": [
+          "uid"
+        ]
+      },
+      "photos": {
+        "$id": {
+          ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 190000"
+        }
+      },
+      "likes": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        "$id": {
+          ".write": "(auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') && !newData.exists()",
+          "$uid": {
+            ".write": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid && root.child('cpr/gallery').child($id).exists()",
+            ".validate": "newData.val()===true"
+          }
+        }
+      },
+      "landmarks": {
+        ".read": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
+        ".write": "auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin'"
+      },
+      "terrain": {
+        ".read": "auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        "$id": {
+          ".write": "(auth != null && root.child('cpr/roles').child(auth.uid).val() === 'admin') && !newData.exists()"
+        }
+      },
+      "sounds": {
+        ".read": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        "$uid": {
+          ".read": "((auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid) || (auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge')",
+          ".write": "(auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge') || (((auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid) && !data.exists() && newData.exists())",
+          ".validate": "newData.hasChildren(['id', 'at'])",
+          "id": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 36"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 10000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "soundResult": {
+        ".write": "auth != null && auth.uid === 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/roles').child(auth.uid).val() === 'bridge'",
+        "$uid": {
+          ".read": "(auth != null && auth.uid !== 'xvge8NQUdlbQ1RlgAWlZqdKgNsp1' && root.child('cpr/profiles').child(auth.uid).exists()) && auth.uid === $uid"
         }
       }
     }
