@@ -36,6 +36,53 @@ void main() {
     expect(holds(account), 85);
     expect(slots(account), 54);
   });
+  testWidgets('profile scroll offset and club expansion do not collide', (t) async {
+    final bucket = PageStorageBucket();
+    final anchor = GlobalKey();
+    const profileKey = PageStorageKey<String>('member/damar');
+
+    Future<void> mount(bool showTile) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageStorage(
+              bucket: bucket,
+              child: KeyedSubtree(
+                key: profileKey,
+                child: Builder(
+                  key: anchor,
+                  builder: (context) => showTile
+                      ? const ClubParticipationTile(
+                          uid: 'damar',
+                          children: [Text('club details')],
+                        )
+                      : const SizedBox(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    await mount(false);
+    bucket.writeState(anchor.currentContext!, 120.0);
+    await mount(true);
+    expect(t.takeException(), isNull);
+    expect(find.text('المشاركة في النادي'), findsOneWidget);
+    await t.tap(find.text('المشاركة في النادي'));
+    await t.pumpAndSettle();
+    expect(find.text('club details'), findsOneWidget);
+    expect(bucket.readState(anchor.currentContext!), 120.0);
+
+    await mount(false);
+    await mount(true);
+    expect(t.takeException(), isNull);
+    expect(find.text('club details'), findsOneWidget);
+    expect(bucket.readState(anchor.currentContext!), 120.0);
+  });
+
   for (final width in [320.0, 390.0]) {
     testWidgets('RTL member profile and wallet • $width', (t) async {
       t.view.physicalSize = Size(width, 760);
