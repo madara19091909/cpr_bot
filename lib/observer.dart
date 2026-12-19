@@ -12,7 +12,7 @@ import 'item_textures.dart';
 
 const _expectedBridge = '0.4.0-dev.2';
 const _actions = {'tempban':'حظر مؤقت','unban':'رفع الحظر','kick':'طرد','warn':'تحذير',...studioActionLabels};
-bool _supportedBridge(Object? v)=>v==_expectedBridge||v==studioBridgeVersion;
+bool _supportedBridge(Object? v)=>v==_expectedBridge||supportedStudio(v);
 const _states = {'pending':'ينتظر الجسر','running':'قيد التنفيذ','done':'تم التنفيذ','failed':'فشل التنفيذ'};
 
 bool _fresh(Object? at) {
