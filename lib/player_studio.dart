@@ -8,7 +8,8 @@ import 'design.dart';
 import 'events.dart';
 import 'item_textures.dart';
 
-const studioBridgeVersion='0.4.0-dev.2.1';
+const studioBridgeVersion='0.4.0-dev.2.3';
+bool supportedStudio(Object? version)=>version==studioBridgeVersion||version=='0.4.0-dev.2.1';
 const studioActionLabels=<String,String>{
   'heal':'استعادة الصحة','feed':'ملء جوع الشخصية','gamemode':'تغيير نمط اللعب','teleport':'نقل اللاعب',
   'reset_xp':'تصفير الخبرة','clear_inventory':'تفريغ المخزون','clear_slot':'إفراغ هذه الخانة'
@@ -206,7 +207,7 @@ class _StudioControlsState extends State<StudioControls>{
       final meta=obj((await widget.store.ref('observer/meta').get()).value);
       final snapshot=obj((await widget.store.ref('snapshot').get()).value);
       final online=seq(snapshot['players']).map(obj).any((p)=>str(p['name']).toLowerCase()==widget.name.toLowerCase());
-      if(meta['version']!=studioBridgeVersion||!studioFresh(meta['at'])||!studioFresh(snapshot['at'])||!online){
+      if(!supportedStudio(meta['version'])||!studioFresh(meta['at'])||!studioFresh(snapshot['at'])||!online){
         if(mounted)toast(context,'تعذر تأكيد الاتصال باللاعب أو بالجسر الجديد.');return;
       }
       final text=jsonEncode(request);
@@ -225,7 +226,7 @@ class _StudioControlsState extends State<StudioControls>{
       ('heal',Icons.favorite_outline),('feed',Icons.restaurant_outlined),('gamemode',Icons.sports_esports_outlined),('teleport',Icons.location_on_outlined),('reset_xp',Icons.bolt_outlined),('clear_inventory',Icons.delete_outline)
     ]:[('clear_slot',Icons.delete_outline)];
     return DataView(query:widget.store.ref('observer/meta'),render:(c,v){
-      final meta=obj(v),bridgeReady=meta['version']==studioBridgeVersion&&studioFresh(meta['at']);
+      final meta=obj(v),bridgeReady=supportedStudio(meta['version'])&&studioFresh(meta['at']);
       return StreamBuilder<DatabaseEvent>(stream:connected,builder:(c,s){
         final enabled=bridgeReady&&widget.online&&s.data?.snapshot.value==true&&studioFresh(widget.profile['lastSeen'])&&!busy;
         return Tile(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
