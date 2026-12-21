@@ -1,3 +1,5 @@
+import 'journeys.dart';
+import 'pocket.dart';
 import 'dart:collection';
 import 'navigation.dart';
 import 'dart:async';
@@ -239,6 +241,7 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> menu(String id, Map<String, dynamic> m) async {
     if (game) return;
+    final book = Pocket.of(widget.store);
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: panel,
@@ -251,6 +254,19 @@ class _ChatPageState extends State<ChatPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SizedBox(height: 12),
+                  ListTile(
+                    leading: Icon(
+                      book.contains('saved', id)
+                          ? Icons.bookmark_remove_outlined
+                          : Icons.bookmark_add_outlined,
+                    ),
+                    title: Text(
+                      book.contains('saved', id)
+                          ? 'إزالة من المحفوظات'
+                          : 'حفظ الرسالة',
+                    ),
+                    onTap: () => Navigator.pop(c, 'save'),
+                  ),
                   ListTile(
                     leading: const Icon(Icons.copy_outlined),
                     title: const Text('نسخ النص'),
@@ -279,7 +295,14 @@ class _ChatPageState extends State<ChatPage> {
     );
     if (!mounted || action == null) return;
     try {
-      if (action == 'copy') {
+      if (action == 'save') {
+        final removing = book.contains('saved', id);
+        await localSave(
+          context,
+          book.toggle('saved', id),
+          removing ? 'أُزيلت من المحفوظات' : 'حُفظ رابط الرسالة على جهازك',
+        );
+      } else if (action == 'copy') {
         await Clipboard.setData(ClipboardData(text: str(m['text'], '')));
         if (mounted) toast(context, 'تم نسخ النص');
       } else if (action == 'reply') {
@@ -509,6 +532,12 @@ class _ChatPageState extends State<ChatPage> {
                   game: game,
                   onChange: toggle,
                   onSearch: () => setState(() => searching = true),
+                  onSaved:
+                      () => openPage(
+                        context,
+                        'الرسائل المحفوظة',
+                        SavedMessages(widget.store),
+                      ),
                 ),
               ),
             Expanded(child: history()),
@@ -601,12 +630,13 @@ String chatDay(Object? x) {
 class ChatSwitcher extends StatelessWidget {
   final bool game;
   final ValueChanged<bool> onChange;
-  final VoidCallback onSearch;
+  final VoidCallback onSearch, onSaved;
   const ChatSwitcher({
     super.key,
     required this.game,
     required this.onChange,
     required this.onSearch,
+    required this.onSaved,
   });
   @override
   Widget build(BuildContext c) => Row(
@@ -668,6 +698,11 @@ class ChatSwitcher extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 7),
+      IconButton(
+        tooltip: 'الرسائل المحفوظة',
+        onPressed: onSaved,
+        icon: const Icon(Icons.bookmarks_outlined, size: 21),
+      ),
       IconButton.filledTonal(
         onPressed: onSearch,
         tooltip: 'بحث في المحادثة',
