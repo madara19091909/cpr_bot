@@ -1,3 +1,4 @@
+import 'navigation.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -71,26 +72,21 @@ class _AtlasState extends State<Atlas> {
       final markers = Map.fromEntries(
         list.entries.where((e) => obj(e.value)['dim'] == dim),
       );
-      final selected = pin == null
-          ? (markers.isEmpty ? '' : markers.keys.first)
-          : (markers.containsKey(pin) ? pin! : '');
+      final selected =
+          pin == null
+              ? (markers.isEmpty ? '' : markers.keys.first)
+              : (markers.containsKey(pin) ? pin! : '');
       return ListView(
         padding: inset,
         children: [
-          Wrap(
-            spacing: 7,
-            children: [
-              for (final d in dimensions)
-                ChoiceChip(
-                  label: Text(dimensionLabel(d)),
-                  showCheckmark: false,
-                  selected: dim == d,
-                  onSelected: (_) => setState(() {
-                    dim = d;
-                    pin = null;
-                  }),
-                ),
-            ],
+          SectionStrip(
+            index: dimensions.indexOf(dim),
+            labels: dimensions.map((e) => dimensionLabel(e)).toList(),
+            select:
+                (i) => setState(() {
+                  dim = dimensions[i];
+                  pin = null;
+                }),
           ),
           gap,
           if (widget.admin) ...[
@@ -108,7 +104,11 @@ class _AtlasState extends State<Atlas> {
             gap,
           ],
           if (markers.isEmpty)
-            const Tile(child: Text('ماكو معالم منشورة لهذا البُعد بعد.'))
+            const Blank(
+              icon: Icons.map_outlined,
+              title: 'ماكو معالم منشورة بهذا البُعد',
+              detail: 'اختَر بُعد ثاني حتى تشوف معالمه.',
+            )
           else ...[
             if (selected == '') ...[
               AspectRatio(
@@ -153,7 +153,11 @@ class _AtlasState extends State<Atlas> {
                         )
                       else ...[
                         gap,
-                        TerrainPanel(TerrainTile.from(t), dim: dim),
+                        TerrainPanel(
+                          TerrainTile.from(t),
+                          key: ValueKey(selected),
+                          dim: dim,
+                        ),
                         gap,
                         Text(
                           'آخر قراءة: ${dateTimeLabel(t['at'])}',
@@ -183,35 +187,38 @@ class _AtlasState extends State<Atlas> {
                   textAlign: TextAlign.right,
                 ),
                 onTap: () => setState(() => pin = e.key),
-                trailing: widget.admin
-                    ? IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          if (await confirmAction(
+                trailing:
+                    widget.admin
+                        ? IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () async {
+                            if (await confirmAction(
+                                  c,
+                                  'إزالة المعلم؟',
+                                  'سيختفي من خريطة الأعضاء.',
+                                ) &&
+                                c.mounted) {
+                              await saveAction(
                                 c,
-                                'إزالة المعلم؟',
-                                'سيختفي من خريطة الأعضاء.',
-                              ) &&
-                              c.mounted) {
-                            await saveAction(
-                              c,
-                              () => widget.s.root.update({
-                                'landmarks/${e.key}': null,
-                                'terrain/${e.key}': null,
-                              }),
-                            );
-                          }
-                        },
-                      )
-                    : IconButton(
-                        tooltip: 'نسخ الموقع',
-                        icon: const Icon(Icons.copy, size: 19),
-                        onPressed: () => Clipboard.setData(
-                          ClipboardData(
-                            text: '${obj(e.value)['x']} ${obj(e.value)['z']}',
-                          ),
+                                () => widget.s.root.update({
+                                  'landmarks/${e.key}': null,
+                                  'terrain/${e.key}': null,
+                                }),
+                              );
+                            }
+                          },
+                        )
+                        : IconButton(
+                          tooltip: 'نسخ الموقع',
+                          icon: const Icon(Icons.copy, size: 19),
+                          onPressed:
+                              () => Clipboard.setData(
+                                ClipboardData(
+                                  text:
+                                      '${obj(e.value)['x']} ${obj(e.value)['z']}',
+                                ),
+                              ),
                         ),
-                      ),
               ),
           ],
         ],
@@ -233,14 +240,15 @@ class WorldPlot extends CustomPainter {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
       canvas.drawLine(Offset(0, x), Offset(size.width, x), p);
     }
-    final points = places.values
-        .map(
-          (v) => Offset(
-            units(obj(v)['x']).toDouble(),
-            units(obj(v)['z']).toDouble(),
-          ),
-        )
-        .toList();
+    final points =
+        places.values
+            .map(
+              (v) => Offset(
+                units(obj(v)['x']).toDouble(),
+                units(obj(v)['z']).toDouble(),
+              ),
+            )
+            .toList();
     if (points.isEmpty) return;
     final xs = points.map((v) => v.dx),
         zs = points.map((v) => v.dy),
@@ -333,12 +341,9 @@ class TerrainPanel extends StatelessWidget {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: InteractiveViewer(
-                    minScale: 1,
-                    maxScale: 8,
-                    child: RepaintBoundary(
-                      child: CustomPaint(painter: Surface(tile)),
-                    ),
+                  child: _TerrainViewer(
+                    key: ValueKey((dim, tile.side, tile.step)),
+                    tile: tile,
                   ),
                 ),
                 Positioned(
@@ -406,14 +411,15 @@ class TerrainPanel extends StatelessWidget {
           spacing: 12,
           runSpacing: 6,
           children: [
-            for (final entry in const {
-              'g': 'نباتات',
-              'w': 'ماء',
-              'r': 'صخر',
-              's': 'رمل',
-              'l': 'لافا',
-              '-': 'غير مقروء',
-            }.entries)
+            for (final entry
+                in const {
+                  'g': 'نباتات',
+                  'w': 'ماء',
+                  'r': 'صخر',
+                  's': 'رمل',
+                  'l': 'لافا',
+                  '-': 'غير مقروء',
+                }.entries)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -498,17 +504,32 @@ class Surface extends CustomPainter {
     final width = size.width / extent, height = size.height / extent;
     final paint = Paint()..isAntiAlias = false;
     canvas.drawRect(Offset.zero & size, paint..color = const Color(0xff111315));
-    for (int i = 0; i < tile.colors.length; i++) {
-      final shade = i < tile.relief.length
-          ? int.tryParse(tile.relief[i]) ?? 2
-          : 2;
-      paint.color = color(tile.colors[i], shade, tile.detailed);
-      final x = i % tile.side, y = i ~/ tile.side;
-      if (x >= extent || y >= extent) continue;
-      canvas.drawRect(
-        Rect.fromLTRB(x * width, y * height, (x + 1) * width, (y + 1) * height),
-        paint,
-      );
+    // Cache tones locally and paint contiguous cells once per horizontal run.
+    final shades = <int, Color>{};
+    int tone(int i) {
+      final d = i < tile.relief.length ? tile.relief.codeUnitAt(i) - 48 : 2;
+      return (tile.colors.codeUnitAt(i) << 4) | (d < 0 || d > 9 ? 2 : d);
+    }
+
+    for (int y = 0; y < extent; y++) {
+      final start = y * tile.side;
+      int x = 0;
+      while (x < extent) {
+        final at = start + x, code = tone(at);
+        int end = x + 1;
+        while (end < extent && tone(start + end) == code) {
+          end++;
+        }
+        paint.color = shades.putIfAbsent(
+          code,
+          () => color(tile.colors[at], code & 15, tile.detailed),
+        );
+        canvas.drawRect(
+          Rect.fromLTRB(x * width, y * height, end * width, (y + 1) * height),
+          paint,
+        );
+        x = end;
+      }
     }
     if (!marker) return;
     final center = size.center(Offset.zero);
@@ -522,6 +543,7 @@ class Surface extends CustomPainter {
       old.tile.colors != tile.colors ||
       old.tile.relief != tile.relief ||
       old.tile.side != tile.side ||
+      old.tile.detailed != tile.detailed ||
       old.marker != marker;
 }
 
@@ -575,11 +597,12 @@ class _PrivateAtlasState extends State<PrivateAtlas> {
             ChoiceChip(
               label: Text(dimensionLabel(d)),
               selected: dim == d,
-              onSelected: (_) => setState(() {
-                dim = d;
-                tx = 0;
-                tz = 0;
-              }),
+              onSelected:
+                  (_) => setState(() {
+                    dim = d;
+                    tx = 0;
+                    tz = 0;
+                  }),
             ),
         ],
       ),
@@ -667,13 +690,15 @@ class _PrivateAtlasState extends State<PrivateAtlas> {
       gap,
       const Text('آخر المناطق المقروءة', style: strong),
       DataView(
+        filterKey: 'recentTiles',
         query: widget.s
             .ref('atlasPrivate/$dim')
             .orderByChild('at')
             .limitToLast(8),
         render: (c, value) {
-          final rows = obj(value).values.map(obj).toList()
-            ..sort((a, b) => units(b['at']).compareTo(units(a['at'])));
+          final rows =
+              obj(value).values.map(obj).toList()
+                ..sort((a, b) => units(b['at']).compareTo(units(a['at'])));
           if (rows.isEmpty) {
             return const Text(
               'ماكو مسحات خاصة بعد. انتظر حركة اللاعبين وقراءة الجسر.',
@@ -740,4 +765,48 @@ class _PrivateTile extends StatelessWidget {
           ),
         );
       });
+}
+
+class _TerrainViewer extends StatefulWidget {
+  final TerrainTile tile;
+  const _TerrainViewer({super.key, required this.tile});
+  @override
+  State<_TerrainViewer> createState() => _TerrainState();
+}
+
+class _TerrainState extends State<_TerrainViewer> {
+  final transform = TransformationController();
+  @override
+  void dispose() {
+    transform.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) => Stack(
+    fit: StackFit.expand,
+    children: [
+      InteractiveViewer(
+        transformationController: transform,
+        minScale: 1,
+        maxScale: 8,
+        child: RepaintBoundary(
+          child: CustomPaint(painter: Surface(widget.tile)),
+        ),
+      ),
+      Positioned(
+        right: 9,
+        top: 9,
+        child: IconButton.filledTonal(
+          tooltip: 'إرجاع الخريطة لحجمها الأصلي',
+          style: IconButton.styleFrom(
+            backgroundColor: ink,
+            foregroundColor: white,
+          ),
+          onPressed: () => transform.value = Matrix4.identity(),
+          icon: const Icon(Icons.center_focus_strong_rounded, size: 21),
+        ),
+      ),
+    ],
+  );
 }
