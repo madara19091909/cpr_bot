@@ -399,7 +399,9 @@ class _ControlPageState extends State<ControlPage> {
                     data: obj(e.value),
                     label:
                         obj(e.value)['kind'] == 'observerAction'
-                            ? 'إدارة لاعب'
+                            ? (str(obj(e.value)['text']).startsWith('worlds/1 ')
+                                ? 'العوالم والتأثيرات'
+                                : 'إدارة لاعب')
                             : (labels[obj(e.value)['kind']] ?? 'طلب إداري'),
                     stateLabel:
                         states[obj(e.value)['state']] ?? 'حالة غير معروفة',
