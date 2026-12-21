@@ -1,3 +1,4 @@
+import 'journeys.dart';
 import 'dart:async';
 import 'navigation.dart';
 import 'dart:convert';
@@ -434,7 +435,20 @@ class MemberView extends StatelessWidget {
               gap,
               if (player.isNotEmpty)
                 if (self || card['share'] == true)
-                  Watch(s, 'playerStats/$uid', (c, stats) => GameRecord(stats))
+                  Watch(
+                    s,
+                    'playerStats/$uid',
+                    (c, stats) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (self && stats.isNotEmpty) ...[
+                          PersonalGoal(s, stats),
+                          gap,
+                        ],
+                        GameRecord(stats),
+                      ],
+                    ),
+                  )
                 else
                   const Panel([
                     Entry(Icons.lock_outline, 'إحصائيات اللعبة خاصة'),
