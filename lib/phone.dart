@@ -119,10 +119,34 @@ class _Prefs extends State<PhonePrefs> with WidgetsBindingObserver {
   Widget build(BuildContext c) => ListView(
     padding: inset,
     children: [
-      const Heading(
-        'التنبيهات',
-        'إشعارات محلية عند وصول مزامنة أثناء تشغيل التطبيق. لا تنكشف تفاصيل الرصيد على شاشة القفل.',
+      BannerPanel(
+        child: Row(
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('تنبيهات الهاتف', style: strong),
+                  SizedBox(height: 7),
+                  Text(
+                    'توصلك أثناء تشغيل التطبيق، بدون إظهار رصيدك على شاشة القفل.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 20),
+            Icon(
+              enabled == true
+                  ? Icons.notifications_active_outlined
+                  : Icons.notifications_off_outlined,
+              size: 36,
+              color: white,
+            ),
+          ],
+        ),
       ),
+      gap,
       Panel([
         SwitchListTile(
           title: const Text('تفعيل الإشعارات'),
@@ -148,7 +172,7 @@ class _Prefs extends State<PhonePrefs> with WidgetsBindingObserver {
           Icons.widgets_outlined,
           'ويدجت DAMAR',
           detail:
-              'اضغط مطوّلاً على شاشة أندرويد الرئيسية ثم اختر الأدوات وأضف DAMAR. يعرض آخر عدد وصل من الجسر وتوقيته، ويتحدث عند فتح التطبيق. اضغط عليه لفتح التطبيق.',
+              'اضغط مطوّلاً على شاشة أندرويد الرئيسية، اختر الأدوات وأضف DAMAR. يعرض آخر عدد وصل من الجسر ووقت المزامنة. اضغط عليه لفتح التطبيق.',
         ),
       ]),
     ],
