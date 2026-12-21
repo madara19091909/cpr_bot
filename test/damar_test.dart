@@ -1,3 +1,4 @@
+import 'world_checks.dart';
 import 'ui_checks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -9,6 +10,7 @@ import 'package:damarccrr/member.dart';
 
 void main() {
   uiChecks();
+  worldChecks();
   test('ORK integer scale, Arabic numerals, no floating point rounding', () {
     expect(amount('١٢٫٣٤'), 1234);
     expect(amount('1.1'), 110);
