@@ -1,3 +1,4 @@
+import 'ui_checks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:damarccrr/ork.dart';
 import 'package:damarccrr/member.dart';
 
 void main() {
+  uiChecks();
   test('ORK integer scale, Arabic numerals, no floating point rounding', () {
     expect(amount('١٢٫٣٤'), 1234);
     expect(amount('1.1'), 110);
@@ -36,7 +38,9 @@ void main() {
     expect(holds(account), 85);
     expect(slots(account), 54);
   });
-  testWidgets('profile scroll offset and club expansion do not collide', (t) async {
+  testWidgets('profile scroll offset and club expansion do not collide', (
+    t,
+  ) async {
     final bucket = PageStorageBucket();
     final anchor = GlobalKey();
     const profileKey = PageStorageKey<String>('member/damar');
@@ -51,12 +55,14 @@ void main() {
                 key: profileKey,
                 child: Builder(
                   key: anchor,
-                  builder: (context) => showTile
-                      ? const ClubParticipationTile(
-                          uid: 'damar',
-                          children: [Text('club details')],
-                        )
-                      : const SizedBox(),
+                  builder:
+                      (context) =>
+                          showTile
+                              ? const ClubParticipationTile(
+                                uid: 'damar',
+                                children: [Text('club details')],
+                              )
+                              : const SizedBox(),
                 ),
               ),
             ),
