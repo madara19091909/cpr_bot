@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'navigation.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:firebase_database/firebase_database.dart';
@@ -61,11 +63,15 @@ class Picture extends StatelessWidget {
   Widget build(BuildContext c) {
     if (data is! String || (data as String).length > 190000) return fallback;
     try {
-      return Image.memory(
-        base64Decode(data as String),
+      return Image(
+        image: ResizeImage(
+          MemoryImage(decodeAvatar(data as String)),
+          width: 640,
+          height: 640,
+          policy: ResizeImagePolicy.fit,
+        ),
         fit: BoxFit.cover,
-        cacheWidth: 520,
-        cacheHeight: 320,
+        filterQuality: FilterQuality.low,
         errorBuilder: (_, __, ___) => fallback,
       );
     } catch (_) {
@@ -95,7 +101,7 @@ class _DirectoryState extends State<DirectoryPage> {
     return Watch(s, 'directory', (c, all) {
       final people =
           all.entries
-              .where((e) => str(e.value).toLowerCase().contains(term))
+              .where((e) => normalize(str(e.value)).contains(term))
               .toList()
             ..sort((a, b) => str(a.value).compareTo(str(b.value)));
       return Column(
@@ -110,16 +116,18 @@ class _DirectoryState extends State<DirectoryPage> {
                         ? 'اختر عضواً لمنحه وساماً'
                         : 'بحث في ${all.length} عضو',
               ),
-              onChanged: (v) => setState(() => term = v.toLowerCase().trim()),
+              onChanged: (v) => setState(() => term = normalize(v)),
             ),
           ),
           if (people.isEmpty) const Text('ماكو نتائج', style: soft),
           Expanded(
             child: ListView.builder(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               itemCount: people.length,
               itemBuilder: (c, i) {
                 final uid = people[i].key, name = str(people[i].value);
                 return ListTile(
+                  key: ValueKey(uid),
                   leading: MemberAvatar(
                     store: s,
                     uid: uid,
@@ -189,12 +197,12 @@ class MemberCover extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: 158,
+            height: 174,
             child: Stack(
               children: [
-                Positioned.fill(bottom: 46, child: cover),
+                Positioned.fill(bottom: 43, child: cover),
                 const Positioned.fill(
-                  bottom: 46,
+                  bottom: 43,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -226,6 +234,7 @@ class MemberCover extends StatelessWidget {
                     child: TextButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 16),
                       label: const Text('تعديل الملف'),
+                      style: TextButton.styleFrom(foregroundColor: white),
                       onPressed: onEdit,
                     ),
                   ),
@@ -376,36 +385,7 @@ class MemberView extends StatelessWidget {
                 onEdit: self ? () => edit(c, card) : null,
                 cover: DataView(
                   query: s.ref('covers/$uid'),
-                  render:
-                      (c, v) => Picture(
-                        v,
-                        fallback: const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Color(0xff36191f),
-                                Color(0xff91333b),
-                                Color(0xff32171b),
-                              ],
-                            ),
-                          ),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Text(
-                                'DAMAR',
-                                style: TextStyle(
-                                  letterSpacing: 5,
-                                  color: Color(0x40ffffff),
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 25,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                  render: (c, v) => Picture(v, fallback: const Skyline()),
                 ),
               ),
               gap,
@@ -450,7 +430,7 @@ class MemberView extends StatelessWidget {
                           ],
                         ),
               ),
-              AppRecord(s, uid),
+              AppRecord(s, uid, key: ValueKey(uid)),
               gap,
               if (player.isNotEmpty)
                 if (self || card['share'] == true)
@@ -465,7 +445,7 @@ class MemberView extends StatelessWidget {
                   Entry(
                     Icons.sync,
                     'تحديثات التطبيق',
-                    detail: 'Android • 0.4 dev2.3\n${config!.status}',
+                    detail: 'Android • $edition\n${config!.status}',
                   ),
                   Entry(
                     Icons.logout,
@@ -499,114 +479,180 @@ class AppRecord extends StatefulWidget {
 }
 
 class _AppRecordState extends State<AppRecord> {
-  late final texts = widget.s
-      .ref('community')
-      .orderByChild('uid')
-      .equalTo(widget.uid);
-  late final proposals = widget.s
-      .ref('suggestions')
-      .orderByChild('uid')
-      .equalTo(widget.uid);
-  late final pictures = widget.s
-      .ref('gallery')
-      .orderByChild('uid')
-      .equalTo(widget.uid);
+  final List<StreamSubscription<int>> _subscriptions = [];
+  final _counts = <int, int>{};
+  Object? _problem;
+  int _generation = 0;
+  bool _active = true;
   @override
-  Widget build(BuildContext c) => DataView(
-    query: texts,
-    render:
-        (c, chat) => DataView(
-          query: pictures,
-          render:
-              (c, pics) => Watch(widget.s, 'winners', (c, w) {
-                final n = obj(chat).length,
-                    photos = obj(pics).length,
-                    wins = w.values.where((v) => v == widget.uid).length;
-                return Tile(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text('نشاط المجتمع', style: strong),
-                      gap,
-                      Metrics({
-                        'رسالة محفوظة': n,
-                        'صورة منشورة': photos,
-                        'فوز بفعالية': wins,
-                      }),
-                      const Divider(height: 24),
-                      Medal('صوت المجتمع', n, 50),
-                      Medal('عين المصوّر', photos, 3),
-                      Medal('أول فوز', wins, 1),
-                      ClubParticipationTile(
-                        uid: widget.uid,
-                        children: [
-                          DataView(
-                            query: proposals,
-                            render: (c, items) {
-                              final ideas = obj(items).values.map(obj);
-                              final accepted =
-                                  ideas
-                                      .where(
-                                        (r) => [
-                                          'accepted',
-                                          'working',
-                                          'done',
-                                        ].contains(r['state']),
-                                      )
-                                      .length;
-                              return Column(
-                                children: [
-                                  Metrics({
-                                    'أفكار': ideas.length,
-                                    'معتمدة': accepted,
-                                    'منفّذة':
-                                        ideas
-                                            .where((r) => r['state'] == 'done')
-                                            .length,
-                                  }),
-                                  gap,
-                                  Medal('صاحب فكرة', accepted, 1),
-                                ],
-                              );
-                            },
-                          ),
-                          for (final path in ['votes', 'attendees'])
-                            Watch(widget.s, path, (c, rows) {
-                              final n =
-                                  rows.values
-                                      .where(
-                                        (v) => obj(v).containsKey(widget.uid),
-                                      )
-                                      .length;
-                              return Entry(
-                                path == 'votes'
-                                    ? Icons.how_to_vote_outlined
-                                    : Icons.event_outlined,
-                                path == 'votes'
-                                    ? 'تصويتات شارك بها'
-                                    : 'تسجيلات الفعاليات',
-                                trailing: Tag('$n'),
-                              );
-                            }),
-                        ],
-                      ),
-                      DataView(
-                        query: widget.s.ref('joined/${widget.uid}'),
-                        render:
-                            (c, j) =>
-                                j == null
-                                    ? const SizedBox.shrink()
-                                    : Text(
-                                      'بدء تسجيل النشاط  •  ${dateTimeLabel(j)}',
-                                      style: soft,
-                                    ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _active = TickerMode.of(context);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _bind();
+  }
+
+  void _bind() {
+    final generation = ++_generation;
+    _problem = null;
+    _counts.clear();
+    for (final sub in _subscriptions) {
+      sub.cancel();
+    }
+    _subscriptions.clear();
+    final uid = widget.uid;
+    for (final e in ['community', 'gallery', 'winners'].asMap().entries) {
+      final q = widget.s.ref(e.value);
+      final stream =
+          e.key == 2 ? q.onValue : q.orderByChild('uid').equalTo(uid).onValue;
+      _subscriptions.add(
+        stream
+            .map((event) {
+              final value = event.snapshot.value;
+              if (value is! Map) return 0;
+              return e.key == 2
+                  ? value.values.where((x) => x == uid).length
+                  : value.length;
+            })
+            .distinct()
+            .listen(
+              (n) {
+                if (mounted && generation == _generation) {
+                  _counts[e.key] = n;
+                  if (_active) setState(() {});
+                }
+              },
+              onError: (Object err) {
+                if (mounted && generation == _generation) {
+                  setState(() => _problem = err);
+                }
+              },
+            ),
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(AppRecord old) {
+    super.didUpdateWidget(old);
+    if (old.uid != widget.uid || old.s != widget.s) _bind();
+  }
+
+  @override
+  void dispose() {
+    for (final sub in _subscriptions) {
+      sub.cancel();
+    }
+    super.dispose();
+  }
+
+  Query get proposals =>
+      widget.s.ref('suggestions').orderByChild('uid').equalTo(widget.uid);
+  @override
+  Widget build(BuildContext c) {
+    if (_problem != null) {
+      return Blank(
+        icon: Icons.sync_problem_rounded,
+        title: 'تعذّر تحميل نشاط المجتمع',
+        detail: explain(_problem!),
+        action: TextButton(
+          onPressed: () => setState(_bind),
+          child: const Text('إعادة المحاولة'),
         ),
-  );
+      );
+    }
+    if (_counts.length < 3) {
+      return const Tile(child: LinearProgressIndicator(minHeight: 3));
+    }
+    final n = _counts[0]!, photos = _counts[1]!, wins = _counts[2]!;
+    return Tile(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.auto_graph_rounded, color: crimson, size: 20),
+              SizedBox(width: 8),
+              Expanded(child: Text('نشاط المجتمع', style: strong)),
+            ],
+          ),
+          gap,
+          Metrics({
+            'رسالة محفوظة': n,
+            'صورة منشورة': photos,
+            'فوز بفعالية': wins,
+          }),
+          const Divider(height: 24),
+          Medal('صوت المجتمع', n, 50),
+          Medal('عين المصوّر', photos, 3),
+          Medal('أول فوز', wins, 1),
+          ClubParticipationTile(
+            uid: widget.uid,
+            children: [
+              DataView(
+                filterKey: widget.uid,
+                query: proposals,
+                render: (c, items) {
+                  final ideas = obj(items).values.map(obj);
+                  final accepted =
+                      ideas
+                          .where(
+                            (r) => [
+                              'accepted',
+                              'working',
+                              'done',
+                            ].contains(r['state']),
+                          )
+                          .length;
+                  return Column(
+                    children: [
+                      Metrics({
+                        'أفكار': ideas.length,
+                        'معتمدة': accepted,
+                        'منفّذة':
+                            ideas.where((r) => r['state'] == 'done').length,
+                      }),
+                      gap,
+                      Medal('صاحب فكرة', accepted, 1),
+                    ],
+                  );
+                },
+              ),
+              for (final path in ['votes', 'attendees'])
+                Watch(widget.s, path, (c, rows) {
+                  final n =
+                      rows.values
+                          .where((v) => obj(v).containsKey(widget.uid))
+                          .length;
+                  return Entry(
+                    path == 'votes'
+                        ? Icons.how_to_vote_outlined
+                        : Icons.event_outlined,
+                    path == 'votes' ? 'تصويتات شارك بها' : 'تسجيلات الفعاليات',
+                    trailing: Tag('$n'),
+                  );
+                }),
+            ],
+          ),
+          DataView(
+            query: widget.s.ref('joined/${widget.uid}'),
+            render:
+                (c, j) =>
+                    j == null
+                        ? const SizedBox.shrink()
+                        : Text(
+                          'بدء تسجيل النشاط  •  ${dateTimeLabel(j)}',
+                          style: soft,
+                        ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // The containing profile ListView persists a double scroll offset.
@@ -637,7 +683,9 @@ class Metrics extends StatelessWidget {
   Widget build(BuildContext c) => LayoutBuilder(
     builder: (c, box) {
       final cols =
-          box.maxWidth >= 420
+          stats.length == 3 && box.maxWidth >= 240
+              ? 3
+              : box.maxWidth >= 420
               ? 4
               : box.maxWidth >= 240
               ? 3
@@ -649,7 +697,7 @@ class Metrics extends StatelessWidget {
             SizedBox(
               width: box.maxWidth / cols,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
                     str(x.value),
@@ -658,7 +706,7 @@ class Metrics extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  Text(x.key, style: soft),
+                  Text(x.key, textAlign: TextAlign.center, style: soft),
                 ],
               ),
             ),
@@ -678,7 +726,15 @@ class Medal extends StatelessWidget {
     child: Row(
       children: [
         Icon(
-          now >= goal ? Icons.workspace_premium_rounded : Icons.shield_outlined,
+          now >= goal
+              ? Icons.workspace_premium_rounded
+              : switch (title) {
+                'عين المصوّر' => Icons.photo_camera_outlined,
+                'صوت المجتمع' => Icons.forum_outlined,
+                'صاحب فكرة' => Icons.lightbulb_outline_rounded,
+                'أول فوز' => Icons.emoji_events_outlined,
+                _ => Icons.shield_outlined,
+              },
           color: now >= goal ? accent(c) : muted,
         ),
         const SizedBox(width: 10),
@@ -734,7 +790,13 @@ class GameRecord extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('داخل السيرفر', style: strong),
+              const Row(
+                children: [
+                  Icon(Icons.sports_esports_outlined, color: crimson, size: 20),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('داخل السيرفر', style: strong)),
+                ],
+              ),
               Text(dateTimeLabel(r['at']), style: soft),
               gap,
               Metrics({
