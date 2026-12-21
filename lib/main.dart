@@ -1,3 +1,5 @@
+import 'admin_worlds.dart';
+import 'journeys.dart';
 import 'navigation.dart';
 import 'kit.dart';
 import 'member.dart';
@@ -724,6 +726,7 @@ class _ShellState extends State<Shell> {
                 (4, 'الحماية', Icons.shield_outlined),
               ])
                 link(icon, title, Dashboard(store: s, initialPage: i)),
+              link(Icons.public_rounded, 'العوالم والتأثيرات', WorldConsole(s)),
               link(Icons.tune_rounded, 'مركز التحكم', ControlPage(store: s)),
               link(Icons.terminal, 'معاينة الأوامر', CommandBuilder(s)),
               link(
@@ -793,6 +796,21 @@ class _ShellState extends State<Shell> {
       ),
       (title: 'حسابي', icon: Icons.person_outline, action: () => select(3)),
       if (!widget.config.maintenance || widget.admin) ...[
+        (
+          title: 'مركزي',
+          icon: Icons.space_dashboard_outlined,
+          action: () => openPage(context, 'مركزي', PersonalHub(s)),
+        ),
+        (
+          title: 'دفتر الرحلات والمواقع',
+          icon: Icons.backpack_outlined,
+          action: () => openPage(context, 'دفتر الرحلات', Journeys(s)),
+        ),
+        (
+          title: 'الرسائل المحفوظة',
+          icon: Icons.bookmarks_outlined,
+          action: () => openPage(context, 'الرسائل المحفوظة', SavedMessages(s)),
+        ),
         (
           title: 'دليل الأعضاء',
           icon: Icons.people_outline,
