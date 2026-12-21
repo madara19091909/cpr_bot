@@ -1,7 +1,7 @@
 name: damarccrr
 description: DAMAR Android community and administration
 publish_to: none
-version: 0.4.0-dev.2.3+8
+version: 0.4.0-dev.2.4+24
 environment:
   sdk: '>=3.7.0 <4.0.0'
 dependencies:
@@ -24,3 +24,15 @@ flutter:
     - assets/item_textures/item/
     - assets/item_textures/block/
     - assets/item_textures/LICENSE.txt
+    - assets/fonts/LICENSE.txt
+  fonts:
+    - family: Damar
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-Regular.ttf
+        - asset: assets/fonts/NotoSansArabic-Bold.ttf
+          weight: 700
+    - family: DamarLatin
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
