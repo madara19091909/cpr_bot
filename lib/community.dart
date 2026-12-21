@@ -1,3 +1,7 @@
+import 'pocket.dart';
+import 'world_art.dart';
+import 'journeys.dart';
+import 'world_view.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -10,6 +14,8 @@ import 'member.dart';
 import 'ork.dart';
 import 'atlas.dart';
 import 'phone.dart';
+
+part 'hub.dart';
 
 const labels = {
   'gallery': 'معرض المجتمع',
@@ -36,6 +42,12 @@ class ClubPage extends StatelessWidget {
       status: BridgeStatus(s),
       onOpen: (k) {
         switch (k) {
+          case 'hub':
+            openPage(c, 'مركزي', PersonalHub(s));
+            return;
+          case 'saved':
+            openPage(c, 'الرسائل المحفوظة', SavedMessages(s));
+            return;
           case 'members':
             openPage(c, 'دليل الأعضاء', DirectoryPage(s));
             return;
@@ -77,9 +89,18 @@ class ClubHome extends StatelessWidget {
     padding: inset,
     children: [
       status,
-      const SizedBox(height: 21),
-      const Text('المجتمع', style: strong),
-      gap,
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          const Expanded(child: Text('المجتمع', style: strong)),
+          TextButton.icon(
+            onPressed: () => onOpen('hub'),
+            icon: const Icon(Icons.space_dashboard_outlined, size: 18),
+            label: const Text('مركزي'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 4),
       LayoutBuilder(
         builder: (c, box) {
           final scale = MediaQuery.textScalerOf(c).scale(13) / 13;
@@ -137,6 +158,12 @@ class ClubHome extends StatelessWidget {
       gap,
       Panel([
         Entry(
+          Icons.bookmarks_outlined,
+          'الرسائل المحفوظة',
+          detail: 'من الدردشة العامة • على هذا الجهاز',
+          onTap: () => onOpen('saved'),
+        ),
+        Entry(
           Icons.insights_outlined,
           'أوقات النشاط',
           detail: 'توزيع اللاعبين خلال آخر 24 ساعة',
@@ -166,6 +193,7 @@ class BridgeStatus extends StatefulWidget {
 }
 
 class _Status extends State<BridgeStatus> {
+  String selected = "overworld";
   late final timer = Timer.periodic(const Duration(seconds: 10), (_) {
     if (mounted && TickerMode.of(context)) setState(() {});
   });
@@ -183,7 +211,39 @@ class _Status extends State<BridgeStatus> {
 
   @override
   Widget build(BuildContext c) => Watch(widget.s, 'bankPulse', (c, p) {
-    return BridgeCard(p);
+    final board = obj(p['worlds']);
+    final fresh = live(p) && board['api'] == 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BridgeCard(p),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            const Expanded(child: Text('العوالم', style: strong)),
+            TextButton.icon(
+              icon: const Icon(Icons.backpack_outlined, size: 19),
+              label: const Text('دفتر الرحلات'),
+              onPressed:
+                  () => openPage(
+                    c,
+                    'دفتر الرحلات',
+                    Journeys(widget.s, initial: selected),
+                  ),
+            ),
+          ],
+        ),
+        if (board["api"] == 1)
+          WorldDeck(
+            board,
+            selected,
+            (dim) => setState(() => selected = dim),
+            fresh: fresh,
+          ),
+        gap,
+        TravelNotice(selected, board, fresh),
+      ],
+    );
   });
 }
 
@@ -193,60 +253,45 @@ class BridgeCard extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final ok = live(pulse);
-    return BannerPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Tile(
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(
-                ok ? Icons.sensors_rounded : Icons.sensors_off_outlined,
-                color: ok ? accent(c) : muted,
-                size: 20,
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  ok ? 'الجسر متصل' : 'بانتظار الجسر',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ],
+          Icon(
+            ok ? Icons.sensors_rounded : Icons.sensors_off_outlined,
+            color: ok ? accent(c) : muted,
+            size: 24,
           ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(ok ? 'الجسر متصل' : 'بانتظار الجسر', style: strong),
+                Text(
+                  pulse['at'] == null
+                      ? 'ما وصلت بيانات بعد'
+                      : ok
+                      ? 'آخر مزامنة  •  ${clock(pulse['at'])}'
+                      : 'آخر مزامنة  •  ${dateTimeLabel(pulse['at'])}',
+                  style: soft,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
             children: [
               Text(
                 ok ? str(pulse['online']) : '—',
                 style: const TextStyle(
                   fontFamily: 'DamarLatin',
-                  fontSize: 34,
+                  fontSize: 23,
+                  height: 1.1,
                   fontWeight: FontWeight.bold,
-                  height: 1.2,
                 ),
               ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'لاعب متصل',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
+              const Text('لاعب متصل', style: soft),
             ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            pulse['at'] == null
-                ? 'ما وصلت بيانات بعد'
-                : ok
-                ? 'آخر مزامنة  •  ${clock(pulse['at'])}'
-                : 'آخر مزامنة  •  ${dateTimeLabel(pulse['at'])}',
-            style: const TextStyle(fontSize: 12, color: Color(0xffd1c9cf)),
           ),
         ],
       ),
@@ -258,7 +303,8 @@ class Feed extends StatefulWidget {
   final Store s;
   final String kind;
   final bool admin;
-  const Feed(this.s, this.kind, {super.key, this.admin = false});
+  final String? focusId;
+  const Feed(this.s, this.kind, {super.key, this.admin = false, this.focusId});
   @override
   State<Feed> createState() => _FeedState();
 }
@@ -273,7 +319,9 @@ class _FeedState extends State<Feed> {
   void initState() {
     super.initState();
     tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted && TickerMode.of(context) && (k == 'polls' || k == 'events')) {
+      if (mounted &&
+          TickerMode.of(context) &&
+          (k == 'polls' || k == 'events')) {
         setState(() {});
       }
     });
@@ -643,6 +691,19 @@ class _FeedState extends State<Feed> {
       'directory',
       (c, names) => Watch(s, k, (c, list) {
         final rows = newest(list);
+        final focus = widget.focusId;
+        if (focus != null) {
+          final index = rows.indexWhere((row) => row.key == focus);
+          if (index > 0) rows.insert(0, rows.removeAt(index));
+          if (index < 0) {
+            return const Blank(
+              icon: Icons.history,
+              title: 'المشاركة غير متاحة',
+              detail:
+                  'أُزيلت أو صارت خارج أحدث النتائج. افتح القسم من النادي لمراجعة الأقدم.',
+            );
+          }
+        }
         return ListView.builder(
           padding: inset,
           itemCount: rows.length + 2,
