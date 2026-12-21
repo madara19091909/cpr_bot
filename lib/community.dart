@@ -31,69 +31,131 @@ class ClubPage extends StatelessWidget {
   const ClubPage(this.s, {super.key});
   @override
   Widget build(BuildContext c) {
-    Entry service(String kind, IconData icon, String detail) => Entry(
-      icon,
-      labels[kind]!,
-      detail: detail,
-      onTap: () => openPage(c, labels[kind]!, Feed(s, kind)),
-    );
-    return ListView(
-      padding: inset,
-      children: [
-        BridgeStatus(s),
-        gap,
-        Panel([
-          Entry(
-            Icons.people_outline,
-            'دليل الأعضاء',
-            detail: 'بروفايلات اللاعبين وأوسمتهم',
-            onTap: () => openPage(c, 'دليل الأعضاء', DirectoryPage(s)),
-          ),
-          service('gallery', Icons.collections_outlined, 'لقطات من عالمكم'),
-          service(
-            'events',
-            Icons.emoji_events_outlined,
-            'سجّل حضورك وشوف الفائزين',
-          ),
-        ]),
-        gap,
-        Panel([
-          service(
-            'suggestions',
-            Icons.lightbulb_outline,
-            'اقترح فكرة وتابع قرار الإدارة',
-          ),
-          service('polls', Icons.how_to_vote_outlined, 'صوت واحد لكل عضو'),
-        ]),
-        gap,
-        Panel([
-          Entry(
-            Icons.map_outlined,
-            'أطلس العالم',
-            detail: 'المعالم التي شاركتها الإدارة',
-            onTap: () => openPage(c, 'أطلس العالم', Atlas(s)),
-          ),
-          Entry(
-            Icons.graphic_eq_rounded,
-            'مكتبة الأصوات',
-            detail: 'اسمعها في اللعبة على حسابك المرتبط',
-            onTap: () => openPage(c, 'مكتبة الأصوات', Sounds(s)),
-          ),
-          Entry(
-            Icons.query_stats,
-            'أوقات النشاط',
-            detail: 'عدد اللاعبين في آخر 24 ساعة',
-            onTap: () => openPage(c, 'أوقات النشاط', Activity(s)),
-          ),
-          Entry(
-            Icons.notifications_none,
-            'الإشعارات والويدجت',
-            onTap: () => openPage(c, 'تفضيلات أندرويد', const PhonePrefs()),
-          ),
-        ]),
-      ],
+    void open(String k) => openPage(c, labels[k]!, Feed(s, k));
+    return ClubHome(
+      status: BridgeStatus(s),
+      onOpen: (k) {
+        switch (k) {
+          case 'members':
+            openPage(c, 'دليل الأعضاء', DirectoryPage(s));
+            return;
+          case 'atlas':
+            openPage(c, 'أطلس العالم', Atlas(s));
+            return;
+          case 'sounds':
+            openPage(c, 'مكتبة الأصوات', Sounds(s));
+            return;
+          case 'activity':
+            openPage(c, 'أوقات النشاط', Activity(s));
+            return;
+          case 'phone':
+            openPage(c, 'تفضيلات أندرويد', const PhonePrefs());
+            return;
+          default:
+            open(k);
+        }
+      },
     );
   }
+}
+
+class ClubHome extends StatelessWidget {
+  final Widget status;
+  final ValueChanged<String> onOpen;
+  const ClubHome({super.key, required this.status, required this.onOpen});
+  static const entries = [
+    ('members', 'الأعضاء', Icons.people_outline_rounded),
+    ('gallery', 'المعرض', Icons.photo_library_outlined),
+    ('events', 'الفعاليات', Icons.emoji_events_outlined),
+    ('atlas', 'الخريطة', Icons.map_outlined),
+    ('polls', 'التصويت', Icons.how_to_vote_outlined),
+    ('suggestions', 'المقترحات', Icons.lightbulb_outline_rounded),
+  ];
+  @override
+  Widget build(BuildContext c) => ListView(
+    key: const PageStorageKey('club/home'),
+    padding: inset,
+    children: [
+      status,
+      const SizedBox(height: 21),
+      const Text('المجتمع', style: strong),
+      gap,
+      LayoutBuilder(
+        builder: (c, box) {
+          final scale = MediaQuery.textScalerOf(c).scale(13) / 13;
+          final cols =
+              box.maxWidth / scale < 280
+                  ? 2
+                  : box.maxWidth >= 630
+                  ? 6
+                  : 3;
+          return Wrap(
+            spacing: 9,
+            runSpacing: 9,
+            children: [
+              for (final e in entries)
+                SizedBox(
+                  width: (box.maxWidth - 9 * (cols - 1)) / cols,
+                  child: Material(
+                    color: panel,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: radius,
+                      side: BorderSide(color: line, width: .8),
+                    ),
+                    child: InkWell(
+                      onTap: () => onOpen(e.$1),
+                      borderRadius: radius,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 14,
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(e.$3, size: 25, color: accent(c)),
+                            const SizedBox(height: 8),
+                            Text(
+                              e.$2,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+      const SizedBox(height: 21),
+      const Text('أدوات النادي', style: strong),
+      gap,
+      Panel([
+        Entry(
+          Icons.insights_outlined,
+          'أوقات النشاط',
+          detail: 'توزيع اللاعبين خلال آخر 24 ساعة',
+          onTap: () => onOpen('activity'),
+        ),
+        Entry(
+          Icons.graphic_eq_rounded,
+          'مكتبة الأصوات',
+          detail: 'جرّب الأصوات على حسابك المرتبط',
+          onTap: () => onOpen('sounds'),
+        ),
+        Entry(
+          Icons.notifications_none_rounded,
+          'الإشعارات والويدجت',
+          onTap: () => onOpen('phone'),
+        ),
+      ]),
+    ],
+  );
 }
 
 class BridgeStatus extends StatefulWidget {
@@ -105,7 +167,7 @@ class BridgeStatus extends StatefulWidget {
 
 class _Status extends State<BridgeStatus> {
   late final timer = Timer.periodic(const Duration(seconds: 10), (_) {
-    if (mounted) setState(() {});
+    if (mounted && TickerMode.of(context)) setState(() {});
   });
   @override
   void initState() {
@@ -121,54 +183,75 @@ class _Status extends State<BridgeStatus> {
 
   @override
   Widget build(BuildContext c) => Watch(widget.s, 'bankPulse', (c, p) {
-    final ok = live(p);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(21),
-        gradient: const LinearGradient(
-          colors: [Color(0xff311b20), Color(0xff171416)],
-        ),
-        border: Border.all(color: const Color(0xff4e282d)),
-      ),
-      child: Row(
+    return BridgeCard(p);
+  });
+}
+
+class BridgeCard extends StatelessWidget {
+  final Fields pulse;
+  const BridgeCard(this.pulse, {super.key});
+  @override
+  Widget build(BuildContext c) {
+    final ok = live(pulse);
+    return BannerPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'DAMAR     /     BEDROCK',
-                  style: TextStyle(
-                    letterSpacing: 1.4,
+          Row(
+            children: [
+              Icon(
+                ok ? Icons.sensors_rounded : Icons.sensors_off_outlined,
+                color: ok ? accent(c) : muted,
+                size: 20,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  ok ? 'الجسر متصل' : 'بانتظار الجسر',
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 11,
-                    color: crimson,
+                    fontSize: 13,
                   ),
                 ),
-                const SizedBox(height: 7),
-                Text(ok ? 'الجسر متصل' : 'بانتظار الجسر', style: strong),
-                if (p.isNotEmpty)
-                  Text('آخر مزامنة  •  ${dateTimeLabel(p['at'])}', style: soft),
-              ],
-            ),
+              ),
+            ],
           ),
-          Column(
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                ok ? str(p['online']) : '—',
+                ok ? str(pulse['online']) : '—',
                 style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 28,
+                  fontFamily: 'DamarLatin',
+                  fontSize: 34,
+                  fontWeight: FontWeight.bold,
+                  height: 1.2,
                 ),
               ),
-              const Text('لاعب', style: soft),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'لاعب متصل',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            pulse['at'] == null
+                ? 'ما وصلت بيانات بعد'
+                : ok
+                ? 'آخر مزامنة  •  ${clock(pulse['at'])}'
+                : 'آخر مزامنة  •  ${dateTimeLabel(pulse['at'])}',
+            style: const TextStyle(fontSize: 12, color: Color(0xffd1c9cf)),
           ),
         ],
       ),
     );
-  });
+  }
 }
 
 class Feed extends StatefulWidget {
@@ -190,7 +273,9 @@ class _FeedState extends State<Feed> {
   void initState() {
     super.initState();
     tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted && (k == 'polls' || k == 'events')) setState(() {});
+      if (mounted && TickerMode.of(context) && (k == 'polls' || k == 'events')) {
+        setState(() {});
+      }
     });
   }
 
@@ -583,7 +668,11 @@ class _FeedState extends State<Feed> {
             }
             if (i > rows.length) {
               return rows.isEmpty
-                  ? const Tile(child: Text('لا يوجد محتوى هنا بعد.'))
+                  ? const Blank(
+                    icon: Icons.inbox_outlined,
+                    title: 'لا توجد مشاركات بعد',
+                    detail: 'ستظهر المشاركات الجديدة هنا.',
+                  )
                   : rows.length < limit
                   ? const SizedBox.shrink()
                   : TextButton(
@@ -592,7 +681,10 @@ class _FeedState extends State<Feed> {
                   );
             }
             final e = rows[i - 1];
-            return item(e.key, obj(e.value), names);
+            return KeyedSubtree(
+              key: ValueKey(e.key),
+              child: item(e.key, obj(e.value), names),
+            );
           },
         );
       }, limit: limit),
