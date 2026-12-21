@@ -1,3 +1,4 @@
+import 'navigation.dart';
 import 'kit.dart';
 import 'member.dart';
 import 'ork.dart';
@@ -18,7 +19,7 @@ import 'admin.dart';
 import 'dashboard.dart';
 import 'profile.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -27,23 +28,51 @@ Future<void> main() async {
       systemNavigationBarColor: ink,
     ),
   );
-  try {
-    await Firebase.initializeApp();
-    runApp(const DamarApp());
-  } catch (e) {
-    runApp(
-      MaterialApp(
-        theme: design(const Color(0xffe65d65)),
-        home: Scaffold(
-          body: Blank(
-            icon: Icons.error_outline,
-            title: 'تعذر تهيئة Firebase',
-            detail: 'راجع إعدادات Android في GitHub. $e',
-          ),
-        ),
-      ),
-    );
-  }
+  runApp(const Startup());
+}
+
+class Startup extends StatefulWidget {
+  const Startup({super.key});
+  @override
+  State<Startup> createState() => _StartupState();
+}
+
+class _StartupState extends State<Startup> {
+  late Future<FirebaseApp> start = Firebase.initializeApp();
+  @override
+  Widget build(BuildContext c) => FutureBuilder<FirebaseApp>(
+    future: start,
+    builder: (c, snapshot) {
+      if (snapshot.hasData) return const DamarApp();
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: design(crimson),
+        home:
+            snapshot.hasError
+                ? Scaffold(
+                  body: SafeArea(
+                    child: Blank(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'تعذّر بدء التطبيق',
+                      detail:
+                          'حاول مرة ثانية. إذا استمر الخطأ، خلّي الإدارة تراجع إعدادات Firebase.',
+                      action: FilledButton(
+                        onPressed:
+                            () => setState(() {
+                              start = Firebase.initializeApp();
+                            }),
+                        child: const Text('إعادة المحاولة'),
+                      ),
+                    ),
+                  ),
+                )
+                : const StartView('تجهيز التطبيق'),
+      );
+    },
+  );
 }
 
 class DamarApp extends StatefulWidget {
@@ -80,6 +109,7 @@ class _DamarAppState extends State<DamarApp> {
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: design(color),
+        themeAnimationDuration: Duration.zero,
         home: StreamBuilder<User?>(
           stream: authStream,
           builder: (c, s) {
@@ -163,132 +193,153 @@ class _LoginState extends State<Login> {
     body: SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(26),
+          padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Mark(size: 70),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'DAMAR / CONTROL',
-                  style: TextStyle(
-                    color: accent(c),
-                    fontSize: 13,
-                    letterSpacing: 2,
-                    fontWeight: FontWeight.w800,
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const BannerPanel(
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+                    child: Row(
+                      children: [
+                        Mark(size: 46),
+                        SizedBox(width: 12),
+                        Flexible(child: Text('DAMAR', style: eyebrow)),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 9),
-                Text(
-                  signup ? 'انضم إلى المجتمع' : 'أهلاً بعودتك',
-                  style: const TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
+                  const SizedBox(height: 24),
+                  Text(
+                    signup ? 'حساب جديد' : 'أهلاً بعودتك',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 29,
+                      height: 1.5,
+                    ),
                   ),
-                ),
-                const Text(
-                  'مساحتك للدردشة وإدارة عالمك.',
-                  style: TextStyle(color: muted),
-                ),
-                const SizedBox(height: 32),
-                TextField(
-                  controller: mail,
-                  keyboardType: TextInputType.emailAddress,
-                  textDirection: TextDirection.ltr,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(
-                    labelText: 'البريد الإلكتروني',
-                    prefixIcon: Icon(Icons.alternate_email_rounded),
+                  Text(
+                    signup
+                        ? 'أنشئ حسابك حتى تنضم للمجتمع.'
+                        : 'سجّل دخولك حتى تتابع عالمك.',
+                    style: const TextStyle(color: muted),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: pass,
-                  obscureText: hidden,
-                  textDirection: TextDirection.ltr,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: 'كلمة المرور',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      onPressed: () => setState(() => hidden = !hidden),
-                      icon: Icon(
-                        hidden
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+                  const SizedBox(height: 22),
+                  TextField(
+                    controller: mail,
+                    enabled: !busy,
+                    textInputAction: TextInputAction.next,
+                    autocorrect: false,
+                    keyboardType: TextInputType.emailAddress,
+                    textDirection: TextDirection.ltr,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: const InputDecoration(
+                      labelText: 'البريد الإلكتروني',
+                      prefixIcon: Icon(Icons.alternate_email_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: pass,
+                    enabled: !busy,
+                    onSubmitted: (_) => submit(),
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    obscureText: hidden,
+                    textDirection: TextDirection.ltr,
+                    autofillHints: [
+                      signup
+                          ? AutofillHints.newPassword
+                          : AutofillHints.password,
+                    ],
+                    decoration: InputDecoration(
+                      labelText: 'كلمة المرور',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        tooltip:
+                            hidden ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
+                        onPressed: () => setState(() => hidden = !hidden),
+                        icon: Icon(
+                          hidden
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (error.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(error, style: const TextStyle(color: crimson)),
+                  if (error.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        error,
+                        style: const TextStyle(color: crimson),
+                      ),
+                    ),
+                  const SizedBox(height: 22),
+                  FilledButton(
+                    onPressed: busy ? null : submit,
+                    child:
+                        busy
+                            ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : Text(signup ? 'إنشاء حساب' : 'تسجيل الدخول'),
                   ),
-                const SizedBox(height: 22),
-                FilledButton(
-                  onPressed: busy ? null : submit,
-                  child:
-                      busy
-                          ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                          : Text(signup ? 'إنشاء حساب' : 'تسجيل الدخول'),
-                ),
-                TextButton(
-                  onPressed:
-                      busy
-                          ? null
-                          : () => setState(() {
-                            signup = !signup;
-                            error = '';
-                          }),
-                  child: Text(
-                    signup ? 'لدي حساب بالفعل' : 'ليس لديك حساب؟ انضم الآن',
+                  TextButton(
+                    onPressed:
+                        busy
+                            ? null
+                            : () => setState(() {
+                              signup = !signup;
+                              error = '';
+                            }),
+                    child: Text(
+                      signup ? 'لدي حساب بالفعل' : 'ليس لديك حساب؟ انضم الآن',
+                    ),
                   ),
-                ),
-                TextButton(
-                  onPressed:
-                      busy
-                          ? null
-                          : () async {
-                            if (mail.text.trim().isEmpty) {
-                              toast(c, 'أدخل بريدك أولاً');
-                              return;
-                            }
-                            try {
-                              await widget.store.auth.sendPasswordResetEmail(
-                                email: mail.text.trim(),
-                              );
-                              if (c.mounted) {
-                                toast(
-                                  c,
-                                  'إذا كان البريد مسجلاً ستصلك رسالة استعادة',
-                                );
-                              }
-                            } catch (e) {
-                              if (c.mounted) toast(c, explain(e));
-                            }
-                          },
-                  child: const Text('نسيت كلمة المرور؟'),
-                ),
-                const SizedBox(height: 30),
-                const Text(
-                  'ANDROID  •  BETA  /  0.4.0-dev.2.3',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 10,
-                    letterSpacing: 1.4,
+                  if (!signup)
+                    TextButton(
+                      onPressed:
+                          busy
+                              ? null
+                              : () async {
+                                if (mail.text.trim().isEmpty) {
+                                  toast(c, 'أدخل بريدك أولاً');
+                                  return;
+                                }
+                                try {
+                                  await widget.store.auth
+                                      .sendPasswordResetEmail(
+                                        email: mail.text.trim(),
+                                      );
+                                  if (c.mounted) {
+                                    toast(
+                                      c,
+                                      'إذا كان البريد مسجلاً ستصلك رسالة استعادة',
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (c.mounted) toast(c, explain(e));
+                                }
+                              },
+                      child: const Text('نسيت كلمة المرور؟'),
+                    ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'ANDROID    /    $edition',
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'DamarLatin',
+                      fontSize: 10,
+                      color: muted,
+                      letterSpacing: 1.4,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -337,8 +388,7 @@ class _IdentityState extends State<Identity> {
           ),
         );
       }
-      if (!r.hasData) return const StartView('التحقق من صلاحياتك');
-      final value = r.data!.snapshot.value;
+      final value = r.data?.snapshot.value;
       if (value == 'bridge') {
         return Scaffold(
           body: Blank(
@@ -355,6 +405,7 @@ class _IdentityState extends State<Identity> {
       return StreamBuilder<DatabaseEvent>(
         stream: profile,
         builder: (c, p) {
+          if (!r.hasData) return const StartView('التحقق من صلاحياتك');
           if (p.hasError) {
             return Scaffold(
               body: Blank(
@@ -408,7 +459,15 @@ class _ProfileSetupState extends State<ProfileSetup> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Mark(),
+              const BannerPanel(
+                child: Row(
+                  children: [
+                    Mark(),
+                    SizedBox(width: 12),
+                    Text('DAMAR', style: eyebrow),
+                  ],
+                ),
+              ),
               const SizedBox(height: 18),
               const Heading(
                 'هويتك في المجتمع',
@@ -425,7 +484,10 @@ class _ProfileSetupState extends State<ProfileSetup> {
                         ? null
                         : () async {
                           final n = name.text.trim();
-                          if (n.isEmpty) return;
+                          if (n.isEmpty) {
+                            toast(c, 'اكتب اسم العرض أولاً');
+                            return;
+                          }
                           setState(() => busy = true);
                           try {
                             await widget.store.profile(n);
@@ -472,31 +534,33 @@ class StartView extends StatelessWidget {
   Widget build(BuildContext c) => Scaffold(
     body: SafeArea(
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Mark(size: 58),
-            gap,
-            const Text(
-              'DAMAR CONTROL',
-              style: TextStyle(
-                fontSize: 16,
-                letterSpacing: 2,
-                fontWeight: FontWeight.w900,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Mark(size: 64),
+              gap,
+              const Text(
+                'DAMAR CONTROL',
+                style: TextStyle(
+                  fontSize: 16,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-            ),
-            gap,
-            const SizedBox(
-              width: 140,
-              child: LinearProgressIndicator(
-                minHeight: 2,
-                color: crimson,
-                backgroundColor: line,
+              gap,
+              const SizedBox(
+                width: 140,
+                child: LinearProgressIndicator(
+                  minHeight: 2,
+                  color: crimson,
+                  backgroundColor: line,
+                ),
               ),
-            ),
-            gap,
-            Text(message, style: soft),
-          ],
+              gap,
+              Text(message, style: soft),
+            ],
+          ),
         ),
       ),
     ),
@@ -504,20 +568,16 @@ class StartView extends StatelessWidget {
 }
 
 class _ShellState extends State<Shell> {
-  static const tabs = ['الدردشة', 'النادي', 'السوق', 'حسابي'];
-  static const icons = [
-    Icons.forum_outlined,
-    Icons.groups_2_outlined,
-    Icons.storefront_outlined,
-    Icons.person_outline,
-  ];
+  final _pages = <int, Widget>{};
+  late bool _maintenance = widget.config.maintenance,
+      _enabled = widget.config.community;
+  late String _status = widget.config.status;
   int current = 0;
   Store get s => widget.store;
   late final uid = s.uid;
   late final PhoneSync phone;
-  final visited = {0};
-  late final connection =
-      FirebaseDatabase.instance.ref('.info/connected').onValue;
+
+  late final connection = s.connection;
   @override
   void initState() {
     super.initState();
@@ -542,6 +602,18 @@ class _ShellState extends State<Shell> {
   @override
   void didUpdateWidget(covariant Shell old) {
     super.didUpdateWidget(old);
+    if (_status != widget.config.status) {
+      _status = widget.config.status;
+      if (_pages.containsKey(3)) _pages[3] = page(3);
+    }
+    if (widget.admin != old.admin ||
+        widget.name != old.name ||
+        _maintenance != widget.config.maintenance ||
+        _enabled != widget.config.community) {
+      _maintenance = widget.config.maintenance;
+      _enabled = widget.config.community;
+      _pages.clear();
+    }
     if (old.admin && !widget.admin) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
@@ -602,12 +674,15 @@ class _ShellState extends State<Shell> {
     );
     return Drawer(
       backgroundColor: ink,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(left: Radius.circular(24)),
+      ),
       child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(13),
           children: [
-            Padding(
-              padding: const EdgeInsets.all(9),
+            BannerPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
               child: Row(
                 children: [
                   MemberAvatar(store: s, uid: uid, name: widget.name, size: 52),
@@ -616,9 +691,14 @@ class _ShellState extends State<Shell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.name, style: strong),
+                        Text(
+                          widget.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: strong,
+                        ),
                         const Text(
-                          'DAMAR   /   ADMIN',
+                          'إدارة DAMAR',
                           style: TextStyle(
                             fontSize: 11,
                             color: crimson,
@@ -633,7 +713,7 @@ class _ShellState extends State<Shell> {
               ),
             ),
             const Divider(height: 30),
-            const Text('السيرفر', style: soft),
+            const Text('إدارة السيرفر', style: strong),
             gap,
             Panel([
               for (final (i, title, icon) in [
@@ -653,7 +733,7 @@ class _ShellState extends State<Shell> {
               ),
             ]),
             gap,
-            const Text('التطبيق', style: soft),
+            const Text('إدارة التطبيق', style: strong),
             gap,
             Panel([
               link(
@@ -701,174 +781,223 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  @override
-  Widget build(BuildContext c) => Scaffold(
-    drawer: widget.admin ? Builder(builder: drawer) : null,
-    drawerEdgeDragWidth: 34,
-    body: SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-            child: Row(
-              children: [
-                if (widget.admin)
-                  Builder(
-                    builder:
-                        (d) => IconButton(
-                          icon: const Icon(Icons.menu_rounded),
-                          tooltip: 'الإدارة',
-                          onPressed: Scaffold.of(d).openDrawer,
-                        ),
-                  )
-                else
-                  const Mark(size: 40),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'DAMAR CONTROL',
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 1.8,
-                          fontWeight: FontWeight.w900,
-                          color: crimson,
-                        ),
-                      ),
-                      Text(
-                        tabs[current],
-                        style: Theme.of(c).textTheme.titleLarge,
-                      ),
-                    ],
-                  ),
-                ),
-                StreamBuilder<DatabaseEvent>(
-                  stream: connection,
-                  builder: (c, snap) {
-                    final ok = snap.data?.snapshot.value == true;
-                    return Tooltip(
-                      message: ok ? 'متصل بقاعدة البيانات' : 'الاتصال مقطوع',
-                      child: Icon(
-                        ok
-                            ? Icons.cloud_done_outlined
-                            : Icons.cloud_off_outlined,
-                        color: ok ? white : muted,
-                        size: 20,
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 13),
-                GestureDetector(
-                  onTap: () => select(3),
-                  child: MemberAvatar(
-                    store: s,
-                    uid: uid,
-                    name: widget.name,
-                    size: 36,
-                  ),
-                ),
-              ],
-            ),
+  Future<void> shortcuts() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final entries = <ShortcutItem>[
+      (title: 'الدردشة', icon: Icons.forum_outlined, action: () => select(0)),
+      (title: 'النادي', icon: Icons.groups_2_outlined, action: () => select(1)),
+      (
+        title: 'السوق والمحفظة',
+        icon: Icons.storefront_outlined,
+        action: () => select(2),
+      ),
+      (title: 'حسابي', icon: Icons.person_outline, action: () => select(3)),
+      if (!widget.config.maintenance || widget.admin) ...[
+        (
+          title: 'دليل الأعضاء',
+          icon: Icons.people_outline,
+          action: () => openPage(context, 'دليل الأعضاء', DirectoryPage(s)),
+        ),
+        for (final entry
+            in const {
+              'events': Icons.emoji_events_outlined,
+              'gallery': Icons.collections_outlined,
+              'polls': Icons.how_to_vote_outlined,
+              'suggestions': Icons.lightbulb_outline,
+            }.entries)
+          (
+            title: labels[entry.key]!,
+            icon: entry.value,
+            action:
+                () => openPage(context, labels[entry.key]!, Feed(s, entry.key)),
           ),
-          if (widget.config.announcement.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-              child: Tile(
-                padding: const EdgeInsets.all(10),
-                child: Row(
-                  children: [
-                    Icon(Icons.campaign_outlined, color: accent(c)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        widget.config.announcement,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+        (
+          title: 'أطلس العالم والخريطة',
+          icon: Icons.map_outlined,
+          action: () => openPage(context, 'أطلس العالم', Atlas(s)),
+        ),
+        (
+          title: 'إعدادات الإشعارات',
+          icon: Icons.notifications_none,
+          action: () => openPage(context, 'الإشعارات', const PhonePrefs()),
+        ),
+        (
+          title: 'مكتبة الأصوات',
+          icon: Icons.graphic_eq,
+          action: () => openPage(context, 'مكتبة الأصوات', Sounds(s)),
+        ),
+        (
+          title: 'أوقات النشاط',
+          icon: Icons.insights,
+          action: () => openPage(context, 'أوقات النشاط', Activity(s)),
+        ),
+      ],
+    ];
+    final item = await showModalBottomSheet<ShortcutItem>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => Launcher(entries),
+    );
+    if (mounted &&
+        item != null &&
+        (!widget.config.maintenance ||
+            widget.admin ||
+            entries.indexOf(item) < 4)) {
+      item.action();
+    }
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final compact =
+        MediaQuery.viewInsetsOf(c).bottom > 0 ||
+        MediaQuery.sizeOf(c).height < 470;
+    final announcement = widget.config.announcement.trim();
+    _pages.putIfAbsent(current, () => page(current));
+    return PopScope(
+      canPop: current == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && current != 0) select(0);
+      },
+      child: Scaffold(
+        drawer: widget.admin ? Builder(builder: drawer) : null,
+        drawerEdgeDragWidth: 34,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Visibility(
+                visible: MediaQuery.viewInsetsOf(c).bottom == 0,
+                maintainState: true,
+                child: Builder(
+                  builder:
+                      (d) => MainHeader(
+                        index: current,
+                        onAdmin:
+                            widget.admin ? Scaffold.of(d).openDrawer : null,
+                        onProfile: () => select(3),
+                        onSearch: shortcuts,
+                        avatar: MemberAvatar(
+                          store: s,
+                          uid: uid,
+                          name: widget.name,
+                          size: 40,
+                        ),
+                        connection: StreamBuilder<DatabaseEvent>(
+                          stream: connection,
+                          builder: (context, snap) {
+                            final ok = snap.data?.snapshot.value == true;
+                            return Tooltip(
+                              message:
+                                  ok
+                                      ? 'متصل بقاعدة البيانات'
+                                      : 'بانتظار اتصال قاعدة البيانات',
+                              child: Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: ink, width: 2),
+                                  color: ok ? white : crimson,
+                                ),
+                                child:
+                                    ok
+                                        ? null
+                                        : const Icon(
+                                          Icons.close,
+                                          size: 9,
+                                          color: ink,
+                                        ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                  ],
                 ),
               ),
-            ),
-          Expanded(
-            child: IndexedStack(
-              index: current,
-              children: [
-                for (int i = 0; i < 4; i++)
-                  TickerMode(
-                    enabled: i == current,
-                    child:
-                        visited.contains(i) ? page(i) : const SizedBox.shrink(),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-    bottomNavigationBar: DecoratedBox(
-      decoration: const BoxDecoration(
-        color: panel,
-        border: Border(top: BorderSide(color: line)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
-          child: Row(
-            children: [
-              for (final e in tabs.asMap().entries)
-                Expanded(
+              if (announcement.isNotEmpty && !compact)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 9),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => select(e.key),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 145),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color:
-                            current == e.key
-                                ? accent(c).withValues(alpha: .12)
-                                : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
+                    onTap:
+                        () => showDialog<void>(
+                          context: c,
+                          builder:
+                              (d) => AlertDialog(
+                                title: const Text('إعلان الإدارة'),
+                                scrollable: true,
+                                content: SelectableText(announcement),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(d),
+                                    child: const Text('إغلاق'),
+                                  ),
+                                ],
+                              ),
+                        ),
+                    child: Tile(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                      child: Row(
                         children: [
                           Icon(
-                            icons[e.key],
-                            color: current == e.key ? accent(c) : muted,
-                            size: 23,
+                            Icons.campaign_outlined,
+                            color: accent(c),
+                            size: 19,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            e.value,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: current == e.key ? accent(c) : muted,
-                              fontWeight: FontWeight.w700,
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              announcement,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
+                          ),
+                          const Icon(
+                            Icons.expand_more_rounded,
+                            color: muted,
+                            size: 18,
                           ),
                         ],
                       ),
                     ),
                   ),
                 ),
+              Expanded(
+                child: IndexedStack(
+                  index: current,
+                  sizing: StackFit.expand,
+                  children: [
+                    for (int i = 0; i < 4; i++)
+                      TickerMode(
+                        enabled: i == current,
+                        child: ExcludeFocus(
+                          excluding: i != current,
+                          child: RepaintBoundary(
+                            child: _pages[i] ?? const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
+        bottomNavigationBar:
+            MediaQuery.viewInsetsOf(c).bottom > 0
+                ? null
+                : DamarBar(index: current, select: select),
       ),
-    ),
-  );
+    );
+  }
+
   void select(int i) {
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      visited.add(i);
-      current = i;
-    });
+    if (i != current) setState(() => current = i);
   }
 }
