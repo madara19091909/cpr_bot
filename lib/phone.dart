@@ -1,3 +1,4 @@
+import 'world_art.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,12 +24,35 @@ class PhoneSync {
   int lastWidget = 0, players = -1;
   PhoneSync(Store s) {
     final uid = s.uid;
+    Set<String>? previousLocks;
+    int lastWorldPulse = 0;
     subscriptions.add(
       s.ref('bankPulse').onValue.listen((e) {
         final p = obj(e.snapshot.value),
             at = units(p['at']),
             n = units(p['online']);
         if (at == 0 || s.auth.currentUser?.uid != uid) return;
+        final board = obj(p['worlds']);
+        if (at > lastWorldPulse && live(p) && board['api'] == 1) {
+          lastWorldPulse = at;
+          final current = obj(board['locks']).keys.toSet();
+          final before = previousLocks;
+          previousLocks = current;
+          if (before != null) {
+            final changes = [
+              for (final d in worldIds)
+                if (before.contains(d) != current.contains(d))
+                  "${worldNames[d]} ${current.contains(d) ? 'مغلق' : 'مفتوح'}",
+            ];
+            if (changes.isNotEmpty) {
+              native('notify', {
+                'channel': 'community',
+                'title': 'تغيّر دخول العوالم',
+                'label': changes.join(' • '),
+              });
+            }
+          }
+        }
         if (n != players || at - lastWidget >= 60000) {
           lastWidget = at;
           players = n;
