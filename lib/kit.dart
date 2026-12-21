@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'data.dart';
 import 'design.dart';
 
-const soft = TextStyle(color: muted, fontSize: 12);
+const soft = TextStyle(color: muted, fontSize: 12.5, height: 1.55);
 const strong = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
 const gap = SizedBox(height: 12);
 const inset = EdgeInsets.fromLTRB(16, 10, 16, 28);
@@ -147,6 +146,10 @@ class _InputsState extends State<_Inputs> {
               gap,
               TextFormField(
                 controller: fields[pair.key],
+                textInputAction:
+                    pair.key == fields.length - 1
+                        ? TextInputAction.done
+                        : TextInputAction.next,
                 maxLength: widget.lengths?[pair.key] ?? 80,
                 autofocus: pair.key == 0,
                 keyboardType:
@@ -192,15 +195,16 @@ class Entry extends StatelessWidget {
   });
   @override
   Widget build(BuildContext c) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+    shape: const RoundedRectangleBorder(borderRadius: radius),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
     leading: Container(
       width: 38,
       height: 38,
       decoration: BoxDecoration(
-        color: accent(c).withValues(alpha: .10),
+        color: raised,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, size: 20, color: accent(c)),
+      child: Icon(icon, size: 21, color: white),
     ),
     title: Text(
       title,
@@ -224,7 +228,13 @@ class Panel extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
+      children: [
+        for (final e in children.asMap().entries) ...[
+          if (e.key > 0 && e.value is Entry && children[e.key - 1] is Entry)
+            const Divider(height: 1, indent: 12, endIndent: 12),
+          e.value,
+        ],
+      ],
     ),
   );
 }
@@ -233,20 +243,32 @@ class Watch extends StatefulWidget {
   final Store store;
   final String path;
   final int? limit;
+  final bool sliver;
   final Widget Function(BuildContext, Fields) view;
-  const Watch(this.store, this.path, this.view, {super.key, this.limit});
+  const Watch(
+    this.store,
+    this.path,
+    this.view, {
+    super.key,
+    this.limit,
+    this.sliver = false,
+  });
   @override
   State<Watch> createState() => _WatchState();
 }
 
 class _WatchState extends State<Watch> {
-  late Stream<DatabaseEvent> stream;
+  late Stream<Fields> stream;
+  Widget? _visible;
+  Widget wrap(Widget child) =>
+      widget.sliver ? SliverToBoxAdapter(child: child) : child;
   void bind() {
+    _visible = null;
     final q = widget.store.ref(widget.path);
-    stream =
-        widget.limit == null
+    stream = (widget.limit == null
             ? q.onValue
-            : q.orderByKey().limitToLast(widget.limit!).onValue;
+            : q.orderByKey().limitToLast(widget.limit!).onValue)
+        .map((event) => obj(event.snapshot.value));
   }
 
   @override
@@ -266,23 +288,39 @@ class _WatchState extends State<Watch> {
   }
 
   @override
-  Widget build(BuildContext c) => StreamBuilder<DatabaseEvent>(
-    key: ValueKey(widget.path),
+  Widget build(BuildContext c) => StreamBuilder<Fields>(
+    key: ValueKey((widget.path, widget.store)),
     stream: stream,
     builder: (c, s) {
       if (s.hasError) {
-        return Padding(
-          padding: const EdgeInsets.all(10),
-          child: Text(explain(s.error!), style: soft),
+        _visible = null;
+        return wrap(
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(explain(s.error!), style: soft),
+                TextButton.icon(
+                  onPressed: () => setState(bind),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('إعادة المحاولة'),
+                ),
+              ],
+            ),
+          ),
         );
       }
       if (!s.hasData) {
-        return const Padding(
-          padding: EdgeInsets.all(16),
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        return wrap(
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          ),
         );
       }
-      return widget.view(c, obj(s.data!.snapshot.value));
+      if (!TickerMode.of(c) && _visible != null) return _visible!;
+      return _visible = widget.view(c, s.data!);
     },
   );
 }
