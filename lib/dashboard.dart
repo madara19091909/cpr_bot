@@ -1,3 +1,4 @@
+import 'navigation.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ class _DashboardState extends State<Dashboard> {
   void initState() {
     super.initState();
     ticker = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (mounted) setState(() {});
+      if (mounted && TickerMode.of(context)) setState(() {});
     });
   }
 
@@ -51,28 +52,16 @@ class _DashboardState extends State<Dashboard> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final e
-                      in [
-                        'نظرة عامة',
-                        'اللاعبون',
-                        'الأحداث',
-                        'الرادار',
-                        'الحماية',
-                      ].asMap().entries)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: ChoiceChip(
-                        label: Text(e.value),
-                        selected: page == e.key,
-                        onSelected: (_) => setState(() => page = e.key),
-                      ),
-                    ),
-                ],
-              ),
+            child: SectionStrip(
+              index: page,
+              select: (i) => setState(() => page = i),
+              labels: const [
+                'نظرة عامة',
+                'اللاعبون',
+                'الأحداث',
+                'الرادار',
+                'الحماية',
+              ],
             ),
           ),
           Expanded(
@@ -81,66 +70,10 @@ class _DashboardState extends State<Dashboard> {
               padding: const EdgeInsets.fromLTRB(14, 7, 14, 20),
               children: [
                 if (page == 0) ...[
-                  const Heading(
-                    'مركز العمليات',
-                    'MINECRAFT BEDROCK / SERVER MONITOR',
-                  ),
-                  Tile(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.dns_outlined, color: white),
-                            const SizedBox(width: 8),
-                            const Expanded(
-                              child: Text(
-                                'BEDROCK SERVER',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: .8,
-                                ),
-                              ),
-                            ),
-                            Tag(
-                              v == null
-                                  ? 'لا بيانات'
-                                  : fresh
-                                  ? 'بيانات حديثة'
-                                  : 'بيانات قديمة',
-                              emphasis: !fresh,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          v == null ? '—' : '${players.length}',
-                          style: const TextStyle(
-                            fontSize: 48,
-                            fontWeight: FontWeight.w800,
-                            height: 1,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'عدد اللاعبين في آخر لقطة',
-                          style: TextStyle(color: muted),
-                        ),
-                        const Divider(height: 26),
-                        Text(
-                          'آخر تحديث: ${dateTimeLabel(at)}',
-                          style: const TextStyle(color: muted, fontSize: 12),
-                        ),
-                        if (!fresh)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text(
-                              'هذه ليست حالة تشغيل مؤكدة. قد يكون السيرفر متوقفاً أو الجسر غير متصل.',
-                              style: TextStyle(color: muted, fontSize: 12),
-                            ),
-                          ),
-                      ],
-                    ),
+                  ServerSummary(
+                    fresh: fresh,
+                    at: at,
+                    count: v == null ? null : players.length,
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -776,4 +709,65 @@ class _RadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RadarPainter old) => true;
+}
+
+class ServerSummary extends StatelessWidget {
+  final bool fresh;
+  final Object? at;
+  final int? count;
+  const ServerSummary({
+    super.key,
+    required this.fresh,
+    required this.count,
+    required this.at,
+  });
+  @override
+  Widget build(BuildContext c) => BannerPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.dns_outlined, size: 20, color: accent(c)),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                fresh
+                    ? 'بيانات حديثة'
+                    : count == null
+                    ? 'لا بيانات'
+                    : 'بيانات قديمة',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          count?.toString() ?? '—',
+          style: const TextStyle(
+            fontFamily: 'DamarLatin',
+            fontSize: 34,
+            height: 1.25,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const Text('اللاعبون في آخر لقطة'),
+        const SizedBox(height: 7),
+        if (at != null)
+          Text(
+            dateTimeLabel(at),
+            style: const TextStyle(fontSize: 12, color: white),
+          ),
+        if (!fresh)
+          const Text(
+            'بانتظار مزامنة جديدة لتأكيد حالة السيرفر.',
+            style: TextStyle(fontSize: 12, color: white),
+          ),
+      ],
+    ),
+  );
 }
