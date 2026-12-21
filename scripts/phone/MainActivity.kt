@@ -66,6 +66,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "localDirectory" -> result.success(noBackupFilesDir.absolutePath)
                         "pulse", "reset" -> {
                             prefs.edit().putLong("at", call.argument<Number>("at")?.toLong() ?: 0L)
                                 .putInt("count", call.argument<Int>("online") ?: 0).apply()
