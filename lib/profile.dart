@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -24,61 +25,121 @@ class MemberAvatar extends StatefulWidget {
   State<MemberAvatar> createState() => _MemberAvatarState();
 }
 
+// All visible copies of the same avatar share the subscription and
+// decoded bytes. The last view releases its listener immediately.
+class _AvatarFeed {
+  final image = ValueNotifier<Uint8List?>(null);
+  int users = 0;
+  late final StreamSubscription<DatabaseEvent> subscription;
+  _AvatarFeed(Store store, String id) {
+    subscription = store.ref('avatars/$id').onValue.listen((event) {
+      final value = event.snapshot.value;
+      if (value is! String || value.isEmpty || value.length > 120000) {
+        image.value = null;
+        return;
+      }
+      try {
+        image.value = decodeAvatar(value);
+      } on FormatException {
+        image.value = null;
+      }
+    }, onError: (Object _) => image.value = null);
+  }
+  void dispose() {
+    subscription.cancel();
+    image.dispose();
+  }
+}
+
 class _MemberAvatarState extends State<MemberAvatar> {
-  Stream<DatabaseEvent>? stream;
+  static final _feeds = <(Store, String), _AvatarFeed>{};
+  _AvatarFeed? feed;
+  void bind() {
+    if (widget.uid.isEmpty) return;
+    feed = _feeds.putIfAbsent((
+      widget.store,
+      widget.uid,
+    ), () => _AvatarFeed(widget.store, widget.uid));
+    feed!.users++;
+  }
+
+  void release(MemberAvatar owner) {
+    final current = feed;
+    feed = null;
+    if (current != null && --current.users == 0) {
+      _feeds.remove((owner.store, owner.uid));
+      current.dispose();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     bind();
   }
 
-  void bind() {
-    stream =
-        widget.uid.isEmpty
-            ? null
-            : widget.store.ref('avatars/${widget.uid}').onValue;
-  }
-
   @override
   void didUpdateWidget(covariant MemberAvatar old) {
     super.didUpdateWidget(old);
-    if (old.uid != widget.uid || old.store != widget.store) bind();
+    if (widget.store != old.store || widget.uid != old.uid) {
+      release(old);
+      bind();
+    }
   }
 
-  Widget fallback() => Container(
-    width: widget.size,
-    height: widget.size,
-    color: const Color(0xff292929),
-    alignment: Alignment.center,
-    child: Icon(Icons.person_outline, color: white, size: widget.size * .55),
-  );
   @override
-  Widget build(BuildContext context) => ClipOval(
-    child: SizedBox.square(
-      dimension: widget.size,
-      child: StreamBuilder<DatabaseEvent>(
-        stream: stream,
-        builder: (context, snapshot) {
-          final value = snapshot.data?.snapshot.value;
-          if (value is! String || value.isEmpty || value.length > 120000) {
-            return fallback();
-          }
-          try {
-            return Image.memory(
-              decodeAvatar(value),
-              fit: BoxFit.cover,
-              cacheWidth: 144,
-              cacheHeight: 144,
-              gaplessPlayback: true,
-              errorBuilder: (_, __, ___) => fallback(),
-            );
-          } catch (_) {
-            return fallback();
-          }
-        },
+  void dispose() {
+    release(widget);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final name = widget.name.trim();
+    final fallback = ColoredBox(
+      color: const Color(0xff3a242c),
+      child: Center(
+        child:
+            name.isEmpty
+                ? Icon(
+                  Icons.person_outline,
+                  color: white,
+                  size: widget.size * .55,
+                )
+                : Text(
+                  name.characters.first.toUpperCase(),
+                  style: TextStyle(
+                    height: 1.3,
+                    color: accent(c),
+                    fontSize: widget.size * .43,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
       ),
-    ),
-  );
+    );
+    return ClipOval(
+      child: SizedBox.square(
+        dimension: widget.size,
+        child:
+            feed == null
+                ? fallback
+                : ValueListenableBuilder<Uint8List?>(
+                  valueListenable: feed!.image,
+                  builder:
+                      (c, bytes, _) =>
+                          bytes == null
+                              ? fallback
+                              : Image.memory(
+                                bytes,
+                                fit: BoxFit.cover,
+                                cacheWidth: 144,
+                                cacheHeight: 144,
+                                errorBuilder: (_, __, ___) => fallback,
+                              ),
+                ),
+      ),
+    );
+  }
 }
 
 class AvatarEditor extends StatefulWidget {
