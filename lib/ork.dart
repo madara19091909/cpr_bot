@@ -1,3 +1,4 @@
+import 'pocket.dart';
 import 'navigation.dart';
 import 'dart:convert';
 import 'dart:math';
@@ -230,13 +231,46 @@ Future<void> order(BuildContext c, Store s, Fields body, String detail) async {
 class WalletCard extends StatefulWidget {
   final Fields account;
   final VoidCallback? onSend, onMail;
-  const WalletCard(this.account, {super.key, this.onSend, this.onMail});
+  final Pocket? storage;
+  const WalletCard(
+    this.account, {
+    super.key,
+    this.onSend,
+    this.onMail,
+    this.storage,
+  });
   @override
   State<WalletCard> createState() => _WalletCardState();
 }
 
 class _WalletCardState extends State<WalletCard> {
-  bool hidden = false;
+  bool? _hidden;
+  bool get hidden =>
+      _hidden ??
+      (widget.storage != null &&
+          (!widget.storage!.loaded ||
+              widget.storage!.contains('settings', 'balanceHidden')));
+  Future<void> flip() async {
+    final next = !hidden;
+    setState(() => _hidden = next);
+    final book = widget.storage;
+    if (book != null && book.available) {
+      await localSave(
+        context,
+        book.edit((data) {
+          final current = book.list('settings')..remove('balanceHidden');
+          if (next) current.add('balanceHidden');
+          data['settings'] = current;
+        }),
+      );
+      if (mounted &&
+          _hidden == next &&
+          book.contains('settings', 'balanceHidden') == next) {
+        setState(() => _hidden = null);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext c) {
     final a = widget.account,
@@ -277,7 +311,7 @@ class _WalletCardState extends State<WalletCard> {
               ),
               IconButton(
                 tooltip: hidden ? 'إظهار الرصيد' : 'إخفاء الرصيد',
-                onPressed: () => setState(() => hidden = !hidden),
+                onPressed: flip,
                 icon: Icon(
                   hidden
                       ? Icons.visibility_off_outlined
@@ -372,7 +406,25 @@ class _WalletCardState extends State<WalletCard> {
   }
 }
 
-enum ListingOrder { newest, cheapest, highest }
+enum ListingOrder { newest, cheapest, highest, perItem }
+
+// Price applies to a whole lot at a table/auction, and one piece in a loose listing.
+int perPurchase(Fields l) {
+  final amount =
+      l['table'] == true || originalLot(str(l['item']))
+          ? units(obj(l['asset'])['amount'])
+          : l['ends'] != null
+          ? units(l['count'])
+          : 1;
+  return amount > 0 ? amount : 1;
+}
+
+String perItemLabel(Fields l) {
+  final v = units(l['price']) / (100 * perPurchase(l));
+  return v < 0.0001 && v > 0
+      ? 'أقل من 0.0001 أورك للقطعة'
+      : 'تقريباً ${v.toStringAsFixed(4).replaceFirst(RegExp(r"0{1,2}$"), "")} أورك للقطعة';
+}
 
 // One index per pair of Firebase snapshots. Subsequent keystrokes only
 // filter ordered rows. Item labels are normalized lazily on the first search.
@@ -402,7 +454,11 @@ class ListingIndex {
     final sorted = _orders.putIfAbsent(sort, () {
       final items = _base.toList();
       items.sort((a, b) {
-        if (sort != ListingOrder.newest) {
+        if (sort == ListingOrder.perItem) {
+          final cost = (units(a.value['price']) * perPurchase(b.value))
+              .compareTo(units(b.value['price']) * perPurchase(a.value));
+          if (cost != 0) return cost;
+        } else if (sort != ListingOrder.newest) {
           final price = units(
             a.value['price'],
           ).compareTo(units(b.value['price']));
@@ -425,7 +481,14 @@ class ListingIndex {
 
 class MarketPage extends StatefulWidget {
   final Store store;
-  const MarketPage(this.store, {super.key});
+  final int start;
+  final bool favorites;
+  const MarketPage(
+    this.store, {
+    super.key,
+    this.start = 0,
+    this.favorites = false,
+  });
   @override
   State<MarketPage> createState() => _MarketState();
 }
@@ -433,13 +496,26 @@ class MarketPage extends StatefulWidget {
 class _MarketState extends State<MarketPage> {
   Store get s => widget.store;
   late final uid = s.uid;
-  int tab = 0;
+  late int tab = widget.start;
   final search = TextEditingController();
   String owner = '';
   ListingOrder sort = ListingOrder.newest;
   ListingIndex? index;
+  late final book = Pocket.of(s);
+  late bool savedOnly = widget.favorites;
+  void changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    book.addListener(changed);
+  }
+
   @override
   void dispose() {
+    book.removeListener(changed);
     search.dispose();
     super.dispose();
   }
@@ -453,6 +529,7 @@ class _MarketState extends State<MarketPage> {
       sort = ListingOrder.newest;
       search.clear();
       owner = '';
+      savedOnly = widget.favorites && next < 2;
     });
   }
 
@@ -653,12 +730,19 @@ class _MarketState extends State<MarketPage> {
           !identical(index?.shops, shops)) {
         index = ListingIndex(market, shops);
       }
-      final rows = index!.select(
+      final stars = book.list('watch').toSet();
+      final matches = index!.select(
         auction: auction,
         owner: owner,
         filter: search.text,
         sort: sort,
       );
+      final rows =
+          savedOnly
+              ? matches
+                  .where((e) => stars.contains(e.key))
+                  .toList(growable: false)
+              : matches;
       return SliverMainAxisGroup(
         slivers: [
           SliverToBoxAdapter(
@@ -687,6 +771,16 @@ class _MarketState extends State<MarketPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: savedOnly ? 'عرض الكل' : 'المفضلة فقط',
+                      onPressed: () => setState(() => savedOnly = !savedOnly),
+                      icon: Icon(
+                        savedOnly
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        color: savedOnly ? accent(c) : white,
+                      ),
+                    ),
                     PopupMenuButton<ListingOrder>(
                       tooltip: 'ترتيب العروض',
                       initialValue: sort,
@@ -704,6 +798,10 @@ class _MarketState extends State<MarketPage> {
                             PopupMenuItem(
                               value: ListingOrder.cheapest,
                               child: Text('السعر من الأقل'),
+                            ),
+                            PopupMenuItem(
+                              value: ListingOrder.perItem,
+                              child: Text('الأقل سعراً للقطعة'),
                             ),
                             PopupMenuItem(
                               value: ListingOrder.highest,
@@ -741,11 +839,49 @@ class _MarketState extends State<MarketPage> {
                     Text(str(obj(shops[owner])['about'], ''), style: soft),
                 ],
                 gap,
+                if (savedOnly &&
+                    stars.difference(market.keys.toSet()).isNotEmpty)
+                  TextButton.icon(
+                    icon: const Icon(
+                      Icons.cleaning_services_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('تنظيف المفضلة من العروض غير المتاحة'),
+                    onPressed: () async {
+                      final missing = stars.difference(market.keys.toSet());
+                      if (await confirmAction(
+                            c,
+                            'تنظيف المفضلة؟',
+                            'تنحذف محلياً ${missing.length} روابط ما ظهرت بآخر قائمة عروض عندك. ما يتأثر أي عرض بالسوق.',
+                          ) &&
+                          c.mounted) {
+                        await localSave(
+                          c,
+                          book.edit((next) {
+                            next['watch'] =
+                                book
+                                    .list('watch')
+                                    .where((id) => !missing.contains(id))
+                                    .toList();
+                          }),
+                        );
+                      }
+                    },
+                  ),
                 if (rows.isEmpty)
-                  const Blank(
-                    icon: Icons.storefront_outlined,
-                    title: 'ماكو عروض مطابقة',
-                    detail: 'جرّب اسم ثاني أو غيّر المتجر.',
+                  Blank(
+                    icon:
+                        savedOnly
+                            ? Icons.star_outline_rounded
+                            : Icons.storefront_outlined,
+                    title:
+                        savedOnly
+                            ? 'ماكو عروض مفضلة مطابقة'
+                            : 'ماكو عروض مطابقة',
+                    detail:
+                        savedOnly
+                            ? 'اضغط النجمة لعرض كل العروض.'
+                            : 'جرّب اسم ثاني أو غيّر المتجر.',
                   )
                 else
                   Padding(
@@ -817,6 +953,19 @@ class _MarketState extends State<MarketPage> {
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip:
+                      book.contains('watch', id)
+                          ? 'إزالة من المفضلة'
+                          : 'إضافة للمفضلة',
+                  onPressed: () => localSave(context, book.toggle('watch', id)),
+                  icon: Icon(
+                    book.contains('watch', id)
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: book.contains('watch', id) ? accent(context) : muted,
+                  ),
+                ),
                 Tag(
                   table
                       ? '× ${units(asset['amount']) * units(l['count'])}'
@@ -846,6 +995,11 @@ class _MarketState extends State<MarketPage> {
               ),
             ],
             if (original || table) AssetDetails(asset),
+            if (perPurchase(l) > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(perItemLabel(l), style: soft),
+              ),
             if (auction) ...[
               gap,
               Text(
@@ -1177,7 +1331,12 @@ class _MarketState extends State<MarketPage> {
                         ),
                       )
                     else
-                      WalletCard(a, onSend: transfer, onMail: () => choose(2)),
+                      WalletCard(
+                        a,
+                        storage: book,
+                        onSend: transfer,
+                        onMail: () => choose(2),
+                      ),
                     if (a['pending'] != null)
                       Text(
                         'معاملة داخل اللعبة قيد التأكيد • ${obj(a['pending'])['ref']}',
