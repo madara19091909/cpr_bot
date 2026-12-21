@@ -1,3 +1,4 @@
+import 'navigation.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:firebase_database/firebase_database.dart';
@@ -14,11 +15,12 @@ String latin(String input) {
   return input
       .split('')
       .map(
-        (s) => nums.contains(s)
-            ? nums.indexOf(s).toString()
-            : s == '٫'
-            ? '.'
-            : s,
+        (s) =>
+            nums.contains(s)
+                ? nums.indexOf(s).toString()
+                : s == '٫'
+                ? '.'
+                : s,
       )
       .join();
 }
@@ -67,46 +69,48 @@ class AssetDetails extends StatelessWidget {
     return TextButton.icon(
       icon: const Icon(Icons.info_outline, size: 17),
       label: const Text('تفاصيل الرزمة الأصلية'),
-      onPressed: () => showDialog<void>(
-        context: c,
-        builder: (d) => AlertDialog(
-          title: Text(assetLabel(str(asset['id']), asset)),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SelectableText(
-                  str(asset['id']),
-                  textDirection: TextDirection.ltr,
-                ),
-                Text('الكمية الأصلية: ${units(asset['amount'])}'),
-                if (asset['maxDurability'] is int)
-                  Text(
-                    'المتانة: ${units(asset['maxDurability']) - units(asset['damage'])} / ${units(asset['maxDurability'])}',
+      onPressed:
+          () => showDialog<void>(
+            context: c,
+            builder:
+                (d) => AlertDialog(
+                  title: Text(assetLabel(str(asset['id']), asset)),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SelectableText(
+                          str(asset['id']),
+                          textDirection: TextDirection.ltr,
+                        ),
+                        Text('الكمية الأصلية: ${units(asset['amount'])}'),
+                        if (asset['maxDurability'] is int)
+                          Text(
+                            'المتانة: ${units(asset['maxDurability']) - units(asset['damage'])} / ${units(asset['maxDurability'])}',
+                          ),
+                        if (asset['enchantmentsAvailable'] != true)
+                          const Text(
+                            'بيانات التطويرات غير متاحة للعرض؛ الرزمة نفسها محفوظة.',
+                          ),
+                        for (final e in seq(asset['enchantments']))
+                          Text('${obj(e)['id']} • ${obj(e)['level']}'),
+                        for (final v in seq(asset['lore'])) Text(str(v)),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'البيانات الخاصة بالمود قد لا تظهر هنا، لكن يجري حفظ بيانات الرزمة الأصلية داخل اللعبة، ولا تُنشأ من معرّف العنصر فقط.',
+                          style: soft,
+                        ),
+                      ],
+                    ),
                   ),
-                if (asset['enchantmentsAvailable'] != true)
-                  const Text(
-                    'بيانات التطويرات غير متاحة للعرض؛ الرزمة نفسها محفوظة.',
-                  ),
-                for (final e in seq(asset['enchantments']))
-                  Text('${obj(e)['id']} • ${obj(e)['level']}'),
-                for (final v in seq(asset['lore'])) Text(str(v)),
-                const SizedBox(height: 8),
-                const Text(
-                  'البيانات الخاصة بالمود قد لا تظهر هنا، لكن يجري حفظ بيانات الرزمة الأصلية داخل اللعبة، ولا تُنشأ من معرّف العنصر فقط.',
-                  style: soft,
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(d),
+                      child: const Text('إغلاق'),
+                    ),
+                  ],
                 ),
-              ],
-            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(d),
-              child: const Text('إغلاق'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -121,10 +125,11 @@ bool live(Fields pulse) {
 Future<void> pairAccount(BuildContext c, Store s) async {
   try {
     final random = Random.secure(), uid = s.uid;
-    final token = List.generate(
-      16,
-      (_) => random.nextInt(16).toRadixString(16),
-    ).join().toUpperCase();
+    final token =
+        List.generate(
+          16,
+          (_) => random.nextInt(16).toRadixString(16),
+        ).join().toUpperCase();
     await s.ref('pairing/$uid').set({
       'token': token,
       'at': ServerValue.timestamp,
@@ -132,39 +137,41 @@ Future<void> pairAccount(BuildContext c, Store s) async {
     if (!c.mounted) return;
     await showDialog<void>(
       context: c,
-      builder: (d) => AlertDialog(
-        title: const Text('رمز ربط اللاعب'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'افتح الصراف داخل العالم وأدخل الرمز خلال ٥ دقائق. تأكّد من اسم الحساب قبل الموافقة. لا تشارك الرمز مع أي شخص.',
+      builder:
+          (d) => AlertDialog(
+            title: const Text('رمز ربط اللاعب'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'افتح الصراف داخل العالم وأدخل الرمز خلال ٥ دقائق. تأكّد من اسم الحساب قبل الموافقة. لا تشارك الرمز مع أي شخص.',
+                ),
+                gap,
+                SelectableText(
+                  token,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    letterSpacing: 1,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: accent(c),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed:
+                      () => Clipboard.setData(ClipboardData(text: token)),
+                  icon: const Icon(Icons.copy),
+                  label: const Text('نسخ الرمز'),
+                ),
+              ],
             ),
-            gap,
-            SelectableText(
-              token,
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                letterSpacing: 1,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: accent(c),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(d),
+                child: const Text('إغلاق'),
               ),
-            ),
-            TextButton.icon(
-              onPressed: () => Clipboard.setData(ClipboardData(text: token)),
-              icon: const Icon(Icons.copy),
-              label: const Text('نسخ الرمز'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: const Text('إغلاق'),
+            ],
           ),
-        ],
-      ),
     );
   } catch (e) {
     if (c.mounted) toast(c, explain(e));
@@ -220,112 +227,199 @@ Future<void> order(BuildContext c, Store s, Fields body, String detail) async {
   }
 }
 
-class WalletCard extends StatelessWidget {
+class WalletCard extends StatefulWidget {
   final Fields account;
-  final VoidCallback? onSend;
-  const WalletCard(this.account, {super.key, this.onSend});
+  final VoidCallback? onSend, onMail;
+  const WalletCard(this.account, {super.key, this.onSend, this.onMail});
+  @override
+  State<WalletCard> createState() => _WalletCardState();
+}
+
+class _WalletCardState extends State<WalletCard> {
+  bool hidden = false;
   @override
   Widget build(BuildContext c) {
-    final held = holds(account);
+    final a = widget.account,
+        held = holds(a),
+        used = slots(a),
+        frozen = a['frozen'] == true;
+    final balance = ork(units(a['balance']) - held);
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xff693138)),
+        border: Border.all(color: const Color(0xff55313c)),
+        borderRadius: radius,
         gradient: const LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [Color(0xff522129), Color(0xff24181b), Color(0xff161417)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xff612737), Color(0xff2c1e29), Color(0xff1c1a22)],
         ),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(
-          children: [
-            const Positioned(
-              left: -26,
-              top: -25,
-              child: Icon(
-                Icons.hexagon_outlined,
-                color: Color(0x12ffffff),
-                size: 158,
+      padding: const EdgeInsets.fromLTRB(16, 7, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                color: accent(c),
+                size: 21,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  frozen ? 'المحفظة موقوفة' : 'الرصيد المتاح',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: hidden ? 'إظهار الرصيد' : 'إخفاء الرصيد',
+                onPressed: () => setState(() => hidden = !hidden),
+                icon: Icon(
+                  hidden
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                hidden ? '••••• ORK' : balance,
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(
+                  fontSize: 32,
+                  height: 1.25,
+                  fontFamily: 'DamarLatin',
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(19),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.account_balance_wallet_outlined,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'الرصيد المتاح',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            hidden
+                ? 'الرصيد والمبالغ المحجوزة مخفية'
+                : 'محجوز للمزادات  •  \u2066${ork(held)}\u2069',
+            style: const TextStyle(fontSize: 12, color: Color(0xffdcc5cf)),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: widget.onMail,
+                  borderRadius: BorderRadius.circular(9),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.markunread_mailbox_outlined,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'البريد  $used من 54',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      if (account['frozen'] == true)
-                        const Tag('موقوفة')
-                      else
-                        const Text(
-                          'أورك',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                          ),
+                        const SizedBox(height: 7),
+                        LinearProgressIndicator(
+                          value: (used / 54).clamp(0.0, 1.0),
+                          backgroundColor: Colors.white12,
+                          minHeight: 4,
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        ork(units(account['balance']) - held),
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          fontSize: 33,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
+                      ],
                     ),
                   ),
-                  Text(
-                    'محجوز للمزادات • \u2066${ork(held)}\u2069',
-                    style: const TextStyle(
-                      color: Color(0xffe0c5ca),
-                      fontSize: 12,
-                    ),
-                  ),
-                  gap,
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'البريد  ${slots(account)} من 54',
-                          style: strong,
-                        ),
-                      ),
-                      if (onSend != null)
-                        FilledButton.icon(
-                          onPressed: account['frozen'] == true ? null : onSend,
-                          icon: const Icon(Icons.north_east, size: 18),
-                          label: const Text('تحويل'),
-                        ),
-                    ],
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
-        ),
+              if (widget.onSend != null) ...[
+                const SizedBox(width: 17),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    backgroundColor: white,
+                  ),
+                  onPressed: frozen ? null : widget.onSend,
+                  icon: const Icon(Icons.north_east_rounded, size: 17),
+                  label: const Text('تحويل'),
+                ),
+              ],
+            ],
+          ),
+        ],
       ),
     );
+  }
+}
+
+enum ListingOrder { newest, cheapest, highest }
+
+// One index per pair of Firebase snapshots. Subsequent keystrokes only
+// filter ordered rows. Item labels are normalized lazily on the first search.
+class ListingIndex {
+  final Fields market, shops;
+  ListingIndex(this.market, this.shops);
+  late final List<MapEntry<String, Fields>> _base = [
+    for (final entry in market.entries) MapEntry(entry.key, obj(entry.value)),
+  ];
+  final _terms = <String, String>{};
+  final _orders = <ListingOrder, List<MapEntry<String, Fields>>>{};
+  String _searchable(
+    MapEntry<String, Fields> e,
+  ) => _terms.putIfAbsent(e.key, () {
+    final l = e.value, asset = obj(l['asset']), key = str(l['item']);
+    return normalize(
+      "${assetId(key, asset)} ${assetLabel(key, asset)} ${str(l['name'], '')} ${str(obj(shops[l['owner']])['name'], '')}",
+    );
+  });
+  List<MapEntry<String, Fields>> select({
+    required bool auction,
+    String owner = '',
+    String filter = '',
+    ListingOrder sort = ListingOrder.newest,
+  }) {
+    final term = normalize(filter);
+    final sorted = _orders.putIfAbsent(sort, () {
+      final items = _base.toList();
+      items.sort((a, b) {
+        if (sort != ListingOrder.newest) {
+          final price = units(
+            a.value['price'],
+          ).compareTo(units(b.value['price']));
+          if (price != 0) return sort == ListingOrder.cheapest ? price : -price;
+        }
+        return b.key.compareTo(a.key);
+      });
+      return items;
+    });
+    return sorted
+        .where(
+          (e) =>
+              (e.value['ends'] != null) == auction &&
+              (owner.isEmpty || e.value['owner'] == owner) &&
+              (term.isEmpty || _searchable(e).contains(term)),
+        )
+        .toList(growable: false);
   }
 }
 
@@ -340,7 +434,28 @@ class _MarketState extends State<MarketPage> {
   Store get s => widget.store;
   late final uid = s.uid;
   int tab = 0;
-  String filter = '', owner = '';
+  final search = TextEditingController();
+  String owner = '';
+  ListingOrder sort = ListingOrder.newest;
+  ListingIndex? index;
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  void choose(int next) {
+    if (tab == next) return;
+    index = null;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      tab = next;
+      sort = ListingOrder.newest;
+      search.clear();
+      owner = '';
+    });
+  }
+
   Future<void> transfer() async {
     try {
       final names = obj((await s.ref('playerNames').get()).value)..remove(uid);
@@ -348,25 +463,26 @@ class _MarketState extends State<MarketPage> {
       final to = await showModalBottomSheet<String>(
         context: context,
         showDragHandle: true,
-        builder: (c) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('اختر حساب اللعبة المستلم', style: strong),
+        builder:
+            (c) => SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('اختر حساب اللعبة المستلم', style: strong),
+                  ),
+                  if (names.isEmpty)
+                    const ListTile(title: Text('ماكو حسابات مرتبطة ثانية')),
+                  for (final e in names.entries)
+                    ListTile(
+                      title: Text(str(e.value)),
+                      subtitle: Text(e.key, style: soft),
+                      onTap: () => Navigator.pop(c, e.key),
+                    ),
+                ],
               ),
-              if (names.isEmpty)
-                const ListTile(title: Text('ماكو حسابات مرتبطة ثانية')),
-              for (final e in names.entries)
-                ListTile(
-                  title: Text(str(e.value)),
-                  subtitle: Text(e.key, style: soft),
-                  onTap: () => Navigator.pop(c, e.key),
-                ),
-            ],
-          ),
-        ),
+            ),
       );
       if (to == null || !mounted) return;
       final fields = await ask(
@@ -417,9 +533,10 @@ class _MarketState extends State<MarketPage> {
         if (auction) ...['0.10', '60'],
       ],
       numeric: {0, 1, 2, 3},
-      note: original
-          ? '${assetLabel(item, asset)} • ${units(asset['amount'])} عنصر • رزمة أصلية غير قابلة للتجزئة'
-          : assetLabel(item, asset),
+      note:
+          original
+              ? '${assetLabel(item, asset)} • ${units(asset['amount'])} عنصر • رزمة أصلية غير قابلة للتجزئة'
+              : assetLabel(item, asset),
     );
     if (fields == null || !mounted) return;
     final i = original ? 0 : 1;
@@ -506,9 +623,10 @@ class _MarketState extends State<MarketPage> {
       context,
       auction ? 'مزايدة' : 'شراء من ${l['name']}',
       [auction ? 'قيمة المزايدة بالأورك' : 'الكمية'],
-      note: auction
-          ? 'الحد الأدنى ${ork(minBid)} • تُحجز المساحة والمبلغ إلى أن تُزاوَد أو ينتهي المزاد.'
-          : 'المتاح ${l['count']} • ${ork(value)} للواحدة',
+      note:
+          auction
+              ? 'الحد الأدنى ${ork(minBid)} • تُحجز المساحة والمبلغ إلى أن تُزاوَد أو ينتهي المزاد.'
+              : 'المتاح ${l['count']} • ${ork(value)} للواحدة',
       initial: [auction ? (minBid / 100).toStringAsFixed(2) : '1'],
       numeric: {0},
     );
@@ -531,59 +649,126 @@ class _MarketState extends State<MarketPage> {
     s,
     'ork/shops',
     (c, shops) => Watch(s, 'ork/market', (c, market) {
-      final rows = newest(market).where((e) {
-        final l = obj(e.value);
-        return (l['ends'] != null) == auction &&
-            (owner.isEmpty || l['owner'] == owner) &&
-            '${assetId(str(l['item']), obj(l['asset']))} ${assetLabel(str(l['item']), obj(l['asset']))} ${l['name']} ${obj(shops[l['owner']])['name']}'
-                .replaceAll('_', ' ')
-                .toLowerCase()
-                .contains(filter.toLowerCase().trim());
-      }).toList();
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            onChanged: (v) => setState(() => filter = v),
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'ابحث عن سلعة أو لاعب',
-            ),
-          ),
-          if (!auction && shops.isNotEmpty) ...[
-            gap,
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('الكل'),
-                    selected: owner.isEmpty,
-                    onSelected: (_) => setState(() => owner = ''),
-                  ),
-                  for (final e in shops.entries)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 7),
-                      child: ChoiceChip(
-                        label: Text(str(obj(e.value)['name'])),
-                        selected: owner == e.key,
-                        onSelected: (v) =>
-                            setState(() => owner = v ? e.key : ''),
+      if (!identical(index?.market, market) ||
+          !identical(index?.shops, shops)) {
+        index = ListingIndex(market, shops);
+      }
+      final rows = index!.select(
+        auction: auction,
+        owner: owner,
+        filter: search.text,
+        sort: sort,
+      );
+      return SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: search,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'ابحث عن غرض أو لاعب',
+                          prefixIcon: const Icon(Icons.search, size: 21),
+                          suffixIcon:
+                              search.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                    tooltip: 'مسح',
+                                    onPressed: () => setState(search.clear),
+                                    icon: const Icon(Icons.close, size: 18),
+                                  ),
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    PopupMenuButton<ListingOrder>(
+                      tooltip: 'ترتيب العروض',
+                      initialValue: sort,
+                      icon: Icon(
+                        Icons.swap_vert_rounded,
+                        color: sort == ListingOrder.newest ? white : accent(c),
+                      ),
+                      onSelected: (v) => setState(() => sort = v),
+                      itemBuilder:
+                          (_) => const [
+                            PopupMenuItem(
+                              value: ListingOrder.newest,
+                              child: Text('الأحدث أولاً'),
+                            ),
+                            PopupMenuItem(
+                              value: ListingOrder.cheapest,
+                              child: Text('السعر من الأقل'),
+                            ),
+                            PopupMenuItem(
+                              value: ListingOrder.highest,
+                              child: Text('السعر من الأعلى'),
+                            ),
+                          ],
+                    ),
+                  ],
+                ),
+                if (!auction && (shops.isNotEmpty || owner.isNotEmpty)) ...[
+                  const SizedBox(height: 6),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('الكل'),
+                          selected: owner.isEmpty,
+                          onSelected: (_) => setState(() => owner = ''),
+                        ),
+                        for (final e in shops.entries)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 7),
+                            child: ChoiceChip(
+                              label: Text(str(obj(e.value)['name'])),
+                              selected: owner == e.key,
+                              onSelected:
+                                  (v) => setState(() => owner = v ? e.key : ''),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (owner.isNotEmpty)
+                    Text(str(obj(shops[owner])['about'], ''), style: soft),
                 ],
-              ),
+                gap,
+                if (rows.isEmpty)
+                  const Blank(
+                    icon: Icons.storefront_outlined,
+                    title: 'ماكو عروض مطابقة',
+                    detail: 'جرّب اسم ثاني أو غيّر المتجر.',
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text('العروض  •  ${rows.length}', style: strong),
+                  ),
+              ],
             ),
-            if (owner.isNotEmpty)
-              Text(str(obj(shops[owner])['about'], ''), style: soft),
-          ],
-          gap,
-          if (rows.isEmpty)
-            const Tile(child: Text('لا توجد عروض مطابقة حالياً.')),
-          for (final e in rows) listing(e.key, obj(e.value), shops, auction),
+          ),
+          SliverList.builder(
+            itemCount: rows.length,
+            itemBuilder: (c, i) {
+              final e = rows[i];
+              return KeyedSubtree(
+                key: ValueKey(e.key),
+                child: listing(e.key, e.value, shops, auction),
+              );
+            },
+          ),
         ],
       );
-    }),
+    }, sliver: true),
+    sliver: true,
   );
   Widget listing(String id, Fields l, Fields shops, bool auction) {
     final item = str(l['item']),
@@ -602,17 +787,31 @@ class _MarketState extends State<MarketPage> {
           children: [
             Row(
               children: [
-                ItemTextureImage(itemId: assetId(item, asset), size: 48),
+                Container(
+                  decoration: BoxDecoration(
+                    color: ink,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  padding: const EdgeInsets.all(9),
+                  child: ItemTextureImage(
+                    itemId: assetId(item, asset),
+                    size: 41,
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(assetLabel(item, asset), style: strong),
+                      Text(
+                        assetLabel(item, asset),
+                        style: strong,
+                        textAlign: TextAlign.start,
+                      ),
                       Text(
                         auction
                             ? str(l['name'])
-                            : '${obj(shops[l['owner']])['name']} • ${l['name']}',
+                            : '${str(obj(shops[l['owner']])['name'], 'المتجر')} • ${str(l['name'])}',
                         style: soft,
                       ),
                     ],
@@ -631,8 +830,7 @@ class _MarketState extends State<MarketPage> {
                 children: [
                   const Icon(Icons.storefront_outlined, size: 18),
                   const SizedBox(width: 7),
-                  const Text('Shop Table', style: strong),
-                  const Spacer(),
+                  const Expanded(child: Text('Shop Table', style: strong)),
                   Flexible(
                     child: Text(
                       '${l['count']} رزمة متاحة',
@@ -655,14 +853,14 @@ class _MarketState extends State<MarketPage> {
                 style: soft,
               ),
             ],
-            gap,
+            const Divider(height: 24),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 10,
               children: [
                 Text(
-                  '${ork(units(l['price']))}${original || table
+                  '\u2066${ork(units(l['price']))}\u2069${original || table
                       ? ' / رزمة'
                       : auction
                       ? ''
@@ -674,12 +872,15 @@ class _MarketState extends State<MarketPage> {
                 ),
                 if (mine)
                   TextButton(
-                    onPressed: units(l['bids']) > 0
-                        ? null
-                        : () => order(context, s, {
-                            'op': 'cancel',
-                            'id': id,
-                          }, 'سحب العرض وإرجاع الكمية المتبقية إلى المستودع؟'),
+                    onPressed:
+                        units(l['bids']) > 0
+                            ? null
+                            : () => order(
+                              context,
+                              s,
+                              {'op': 'cancel', 'id': id},
+                              'سحب العرض وإرجاع الكمية المتبقية إلى المستودع؟',
+                            ),
                     child: const Text('سحب العرض'),
                   )
                 else
@@ -705,135 +906,160 @@ class _MarketState extends State<MarketPage> {
     final stock = obj(a[mail ? 'mail' : 'vault']),
         assets = obj(a['assets']),
         enabled = a['shopStatus'] == 'approved';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          mail
-              ? 'تُستلم الأغراض من الصندوق الأزرق داخل العالم. العداد يشمل حجوزات المزاد.'
-              : 'أودع مواردك من بلوكة المستودع. إنشاء مزاد متاح لكل حساب مرتبط.',
-          style: soft,
-        ),
-        gap,
-        if (!mail)
-          Watch(
-            s,
-            'bankPulse',
-            (c, p) => Entry(
-              Icons.inventory_2_outlined,
-              !live(p)
-                  ? 'الجسر غير متصل حالياً'
-                  : p['vaultReady'] == true
-                  ? 'خزنة الرزم الأصلية جاهزة'
-                  : p['vaultState'] == 'not_configured'
-                  ? 'الخزنة تحتاج تهيئة من الإدارة'
-                  : p['vaultState'] == 'unloaded_or_damaged'
-                  ? 'الخزنة غير محملة أو متضررة'
-                  : p['vaultState'] == 'protection_unavailable'
-                  ? 'حماية الخزنة غير متاحة'
-                  : 'الخزنة الفعلية غير جاهزة حالياً',
-              detail:
-                  'أودع رزمة كاملة من يدك داخل اللعبة. عناصر المودات والتطويرات محفوظة؛ لا توجد قائمة أنواع ثابتة.',
-            ),
-          ),
-        if (mail)
-          Entry(
-            Icons.markunread_mailbox_outlined,
-            a['box'] == null
-                ? 'البريد غير مربوط بصندوق بعد'
-                : 'الصندوق الأزرق مرتبط',
-            detail: a['box'] == null
-                ? 'سجّل صندوقك أول مرة داخل العالم. أغراضك تنتظرك هنا.'
-                : str(a['box']),
-          ),
-        if (!mail && !enabled)
-          OutlinedButton.icon(
-            onPressed: a['shopStatus'] == 'pending'
-                ? null
-                : () async {
-                    final f = await ask(
-                      context,
-                      'طلب تصريح متجر',
-                      ['اسم المتجر', 'وصف قصير'],
-                      lengths: [32, 120],
-                    );
-                    if (f != null && mounted) {
-                      await order(context, s, {
-                        'op': 'apply',
-                        'name': f.first,
-                        'about': f.last,
-                      }, 'تقديم متجر ${f.first} للإدارة؟');
-                    }
-                  },
-            icon: const Icon(Icons.storefront),
-            label: Text(
-              a['shopStatus'] == 'pending'
-                  ? 'التصريح قيد المراجعة'
-                  : a['shopStatus'] == 'declined'
-                  ? 'إعادة طلب تصريح'
-                  : 'طلب تصريح متجر',
-            ),
-          ),
-        if (!mail && enabled) const Tag('متجرك معتمد', emphasis: true),
-        gap,
-        if (stock.isEmpty)
-          Tile(
-            child: Text(mail ? 'ماكو أغراض بالبريد حالياً' : 'المستودع فارغ'),
-          ),
-        for (final e in stock.entries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Tile(
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      ItemTextureImage(
-                        itemId: assetId(e.key, obj(assets[e.key])),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(assetLabel(e.key, obj(assets[e.key]))),
-                      ),
-                      Tag(assetQuantity(e.key, obj(assets[e.key]), e.value)),
-                    ],
+    final items = stock.entries.toList();
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                mail
+                    ? 'تُستلم الأغراض من الصندوق الأزرق داخل العالم. العداد يشمل حجوزات المزاد.'
+                    : 'أودع مواردك من بلوكة المستودع. إنشاء مزاد متاح لكل حساب مرتبط.',
+                style: soft,
+              ),
+              gap,
+              if (!mail)
+                Watch(
+                  s,
+                  'bankPulse',
+                  (c, p) => Entry(
+                    Icons.inventory_2_outlined,
+                    !live(p)
+                        ? 'الجسر غير متصل حالياً'
+                        : p['vaultReady'] == true
+                        ? 'خزنة الرزم الأصلية جاهزة'
+                        : p['vaultState'] == 'not_configured'
+                        ? 'الخزنة تحتاج تهيئة من الإدارة'
+                        : p['vaultState'] == 'unloaded_or_damaged'
+                        ? 'الخزنة غير محملة أو متضررة'
+                        : p['vaultState'] == 'protection_unavailable'
+                        ? 'حماية الخزنة غير متاحة'
+                        : 'الخزنة الفعلية غير جاهزة حالياً',
+                    detail:
+                        'أودع رزمة كاملة من يدك داخل اللعبة. عناصر المودات والتطويرات محفوظة؛ لا توجد قائمة أنواع ثابتة.',
                   ),
-                  if (originalLot(e.key)) AssetDetails(obj(assets[e.key])),
-                  if (!mail)
-                    Wrap(
+                ),
+              if (mail)
+                Entry(
+                  Icons.markunread_mailbox_outlined,
+                  a['box'] == null
+                      ? 'البريد غير مربوط بصندوق بعد'
+                      : 'الصندوق الأزرق مرتبط',
+                  detail:
+                      a['box'] == null
+                          ? 'سجّل صندوقك أول مرة داخل العالم. أغراضك تنتظرك هنا.'
+                          : str(a['box']),
+                ),
+              if (!mail && !enabled)
+                OutlinedButton.icon(
+                  onPressed:
+                      a['shopStatus'] == 'pending'
+                          ? null
+                          : () async {
+                            final f = await ask(
+                              context,
+                              'طلب تصريح متجر',
+                              ['اسم المتجر', 'وصف قصير'],
+                              lengths: [32, 120],
+                            );
+                            if (f != null && mounted) {
+                              await order(context, s, {
+                                'op': 'apply',
+                                'name': f.first,
+                                'about': f.last,
+                              }, 'تقديم متجر ${f.first} للإدارة؟');
+                            }
+                          },
+                  icon: const Icon(Icons.storefront),
+                  label: Text(
+                    a['shopStatus'] == 'pending'
+                        ? 'التصريح قيد المراجعة'
+                        : a['shopStatus'] == 'declined'
+                        ? 'إعادة طلب تصريح'
+                        : 'طلب تصريح متجر',
+                  ),
+                ),
+              if (!mail && enabled) const Tag('متجرك معتمد', emphasis: true),
+              gap,
+              if (stock.isEmpty)
+                Tile(
+                  child: Text(
+                    mail ? 'ماكو أغراض بالبريد حالياً' : 'المستودع فارغ',
+                  ),
+                ),
+            ],
+          ),
+        ),
+        SliverList.builder(
+          itemCount: items.length,
+          itemBuilder: (c, i) {
+            final e = items[i];
+            return Padding(
+              key: ValueKey(e.key),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Tile(
+                child: Column(
+                  children: [
+                    Row(
                       children: [
-                        TextButton(
-                          onPressed: () => offer(
-                            e.key,
-                            units(e.value),
-                            true,
-                            obj(assets[e.key]),
-                          ),
-                          child: const Text('إنشاء مزاد'),
+                        ItemTextureImage(
+                          itemId: assetId(e.key, obj(assets[e.key])),
                         ),
-                        if (enabled)
-                          TextButton(
-                            onPressed: () => offer(
-                              e.key,
-                              units(e.value),
-                              false,
-                              obj(assets[e.key]),
-                            ),
-                            child: const Text('عرض للبيع'),
-                          ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(assetLabel(e.key, obj(assets[e.key]))),
+                        ),
+                        Tag(assetQuantity(e.key, obj(assets[e.key]), e.value)),
                       ],
                     ),
-                ],
+                    if (originalLot(e.key)) AssetDetails(obj(assets[e.key])),
+                    if (!mail)
+                      Wrap(
+                        children: [
+                          TextButton(
+                            onPressed:
+                                () => offer(
+                                  e.key,
+                                  units(e.value),
+                                  true,
+                                  obj(assets[e.key]),
+                                ),
+                            child: const Text('إنشاء مزاد'),
+                          ),
+                          if (enabled)
+                            TextButton(
+                              onPressed:
+                                  () => offer(
+                                    e.key,
+                                    units(e.value),
+                                    false,
+                                    obj(assets[e.key]),
+                                  ),
+                              child: const Text('عرض للبيع'),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
+            );
+          },
+        ),
+        if (mail)
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
+                for (final h in obj(a['holds']).values)
+                  Entry(
+                    Icons.lock_clock,
+                    'حجز مزاد • ${assetLabel(str(obj(h)['item']), obj(obj(h)['asset']))}',
+                    detail: ork(units(obj(h)['price'])),
+                  ),
+              ],
             ),
           ),
-        if (mail)
-          for (final h in obj(a['holds']).values)
-            Entry(
-              Icons.lock_clock,
-              'حجز مزاد • ${assetLabel(str(obj(h)['item']), obj(obj(h)['asset']))}',
-              detail: ork(units(obj(h)['price'])),
-            ),
       ],
     );
   }
@@ -841,9 +1067,24 @@ class _MarketState extends State<MarketPage> {
   Widget history() => Watch(
     s,
     'orkHistory/$uid',
-    (c, all) =>
-        Column(children: [for (final e in newest(all)) receipt(obj(e.value))]),
+    (c, all) {
+      final rows = newest(all);
+      if (rows.isEmpty) {
+        return const SliverToBoxAdapter(
+          child: Blank(
+            icon: Icons.receipt_long_outlined,
+            title: 'سجلك فارغ',
+            detail: 'ستظهر عمليات المحفظة هنا.',
+          ),
+        );
+      }
+      return SliverList.builder(
+        itemCount: rows.length,
+        itemBuilder: (c, i) => receipt(obj(rows[i].value)),
+      );
+    },
     limit: 60,
+    sliver: true,
   );
   Widget receipt(Fields l) {
     const labels = {
@@ -877,21 +1118,23 @@ class _MarketState extends State<MarketPage> {
             units(l['value']) == 0 ? '' : ork(units(l['value'])),
             textDirection: TextDirection.ltr,
           ),
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (d) => AlertDialog(
-              title: Text(str(l['ref'])),
-              content: SelectableText(
-                'الرصيد بعد العملية ${ork(units(l['balance']))}\n${assetLabel(str(l['item'], ''), obj(l['asset']))} ${units(l['count']) == 0 ? '' : assetQuantity(str(l['item']), obj(l['asset']), l['count'])}\n${str(l['other'], '')}',
+          onTap:
+              () => showDialog<void>(
+                context: context,
+                builder:
+                    (d) => AlertDialog(
+                      title: Text(str(l['ref'])),
+                      content: SelectableText(
+                        'الرصيد بعد العملية ${ork(units(l['balance']))}\n${assetLabel(str(l['item'], ''), obj(l['asset']))} ${units(l['count']) == 0 ? '' : assetQuantity(str(l['item']), obj(l['asset']), l['count'])}\n${str(l['other'], '')}',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(d),
+                          child: const Text('إغلاق'),
+                        ),
+                      ],
+                    ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(d),
-                  child: const Text('إغلاق'),
-                ),
-              ],
-            ),
-          ),
         ),
         const Divider(height: 1),
       ],
@@ -902,108 +1145,124 @@ class _MarketState extends State<MarketPage> {
   Widget build(BuildContext c) => Watch(
     s,
     'ork/accounts/$uid',
-    (c, a) => ListView(
+    (c, a) => CustomScrollView(
       key: const PageStorageKey('market'),
-      padding: inset,
-      children: [
-        if (a.isEmpty)
-          Tile(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('محفظة أورك', style: strong),
-                gap,
-                const Text(
-                  'اربط حسابك من صراف اللعبة لبدء التداول. كل 20 دايموند أو 10 سبائك نذرايت تساوي أورك واحد.',
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverPadding(
+          padding: inset,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (a.isEmpty)
+                      Tile(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text('محفظة أورك', style: strong),
+                            gap,
+                            const Text(
+                              'اربط لاعبك من الصرّاف حتى تقدر تشتري وتبيع. كل 20 دايموند أو 10 سبائك نذرايت تساوي أورك واحد.',
+                            ),
+                            gap,
+                            FilledButton.icon(
+                              onPressed: () => pairAccount(c, s),
+                              icon: const Icon(Icons.link),
+                              label: const Text('ربط الحساب'),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      WalletCard(a, onSend: transfer, onMail: () => choose(2)),
+                    if (a['pending'] != null)
+                      Text(
+                        'معاملة داخل اللعبة قيد التأكيد • ${obj(a['pending'])['ref']}',
+                        style: soft,
+                      ),
+                    gap,
+                    Watch(
+                      s,
+                      'ork/results/$uid',
+                      (c, r) =>
+                          r.isEmpty
+                              ? const SizedBox.shrink()
+                              : Text(
+                                'آخر طلب • ${r['message']} • ${clock(r['at'])}',
+                                style: TextStyle(
+                                  color: r['ok'] == true ? muted : crimson,
+                                  fontSize: 12,
+                                ),
+                              ),
+                    ),
+                    Watch(
+                      s,
+                      'orkQueue/$uid',
+                      (c, q) =>
+                          q.isEmpty
+                              ? const SizedBox.shrink()
+                              : const Text(
+                                'بانتظار معالجة الجسر…',
+                                style: soft,
+                              ),
+                    ),
+                    gap,
+                    SectionStrip(
+                      index: tab,
+                      select: choose,
+                      labels: const [
+                        'المتاجر',
+                        'المزاد',
+                        'بريدي',
+                        'مستودعي',
+                        'السجل',
+                      ],
+                    ),
+                    gap,
+                  ],
                 ),
-                gap,
-                FilledButton.icon(
-                  onPressed: () => pairAccount(c, s),
-                  icon: const Icon(Icons.link),
-                  label: const Text('ربط الحساب'),
-                ),
-              ],
-            ),
-          )
-        else
-          WalletCard(a, onSend: transfer),
-        if (a['pending'] != null)
-          Text(
-            'معاملة داخل اللعبة قيد التأكيد • ${obj(a['pending'])['ref']}',
-            style: soft,
-          ),
-        gap,
-        Watch(
-          s,
-          'ork/results/$uid',
-          (c, r) => r.isEmpty
-              ? const SizedBox.shrink()
-              : Text(
-                  'آخر طلب • ${r['message']} • ${clock(r['at'])}',
-                  style: TextStyle(
-                    color: r['ok'] == true ? muted : crimson,
-                    fontSize: 12,
+              ),
+              if (tab < 2)
+                KeyedSubtree(key: ValueKey(tab), child: listings(tab == 1))
+              else if (a.isEmpty)
+                const SliverToBoxAdapter(
+                  child: Blank(
+                    icon: Icons.link,
+                    title: 'اربط حساب اللعبة',
+                    detail: 'استخدم زر ربط الحساب أعلى الصفحة.',
+                  ),
+                )
+              else if (tab == 4) ...[
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Panel([
+                        Entry(
+                          Icons.shopping_bag_outlined,
+                          'المشتريات • ${units(a['bought'])}',
+                          detail: ork(units(a['spent'])),
+                        ),
+                        Entry(
+                          Icons.storefront_outlined,
+                          'المبيعات • ${units(a['sold'])}',
+                          detail: ork(units(a['revenue'])),
+                        ),
+                      ]),
+                      gap,
+                      const Text('آخر 60 حركة', style: soft),
+                    ],
                   ),
                 ),
-        ),
-        Watch(
-          s,
-          'orkQueue/$uid',
-          (c, q) => q.isEmpty
-              ? const SizedBox.shrink()
-              : const Text('بانتظار معالجة الجسر…', style: soft),
-        ),
-        gap,
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final e in [
-                'المتاجر',
-                'المزاد',
-                'بريدي',
-                'مستودعي',
-                'السجل',
-              ].asMap().entries)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 7),
-                  child: ChoiceChip(
-                    showCheckmark: false,
-                    label: Text(e.value),
-                    selected: tab == e.key,
-                    onSelected: (_) => setState(() {
-                      tab = e.key;
-                      filter = '';
-                      owner = '';
-                    }),
-                  ),
-                ),
+                history(),
+              ] else
+                bag(a, tab == 2),
             ],
           ),
         ),
-        gap,
-        if (tab < 2)
-          KeyedSubtree(key: ValueKey(tab), child: listings(tab == 1))
-        else if (a.isEmpty)
-          const Text('هذا القسم يحتاج حساباً مرتبطاً')
-        else if (tab == 4) ...[
-          Panel([
-            Entry(
-              Icons.shopping_bag_outlined,
-              'المشتريات • ${units(a['bought'])}',
-              detail: ork(units(a['spent'])),
-            ),
-            Entry(
-              Icons.storefront_outlined,
-              'المبيعات • ${units(a['sold'])}',
-              detail: ork(units(a['revenue'])),
-            ),
-          ]),
-          gap,
-          const Text('آخر 60 حركة', style: soft),
-          history(),
-        ] else
-          bag(a, tab == 2),
       ],
     ),
   );
@@ -1051,14 +1310,15 @@ class BankOffice extends StatelessWidget {
                         children: [
                           for (final yes in [true, false])
                             TextButton(
-                              onPressed: () => order(
-                                c,
-                                s,
-                                {'op': 'permit', 'yes': yes, 'to': e.key},
-                                yes
-                                    ? 'منح التصريح؟'
-                                    : 'إيقاف المتجر وإرجاع السلع المعروضة؟',
-                              ),
+                              onPressed:
+                                  () => order(
+                                    c,
+                                    s,
+                                    {'op': 'permit', 'yes': yes, 'to': e.key},
+                                    yes
+                                        ? 'منح التصريح؟'
+                                        : 'إيقاف المتجر وإرجاع السلع المعروضة؟',
+                                  ),
                               child: Text(yes ? 'موافقة' : 'رفض أو إيقاف'),
                             ),
                         ],
@@ -1102,15 +1362,17 @@ class BankOffice extends StatelessWidget {
               ListTile(
                 title: Text(str(e.value)),
                 trailing: PopupMenuButton<bool>(
-                  onSelected: (v) => order(c, s, {
-                    'op': 'freeze',
-                    'yes': v,
-                    'to': e.key,
-                  }, '${v ? 'تجميد' : 'فك تجميد'} محفظة ${e.value}؟'),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: true, child: Text('تجميد')),
-                    PopupMenuItem(value: false, child: Text('فك التجميد')),
-                  ],
+                  onSelected:
+                      (v) => order(c, s, {
+                        'op': 'freeze',
+                        'yes': v,
+                        'to': e.key,
+                      }, '${v ? 'تجميد' : 'فك تجميد'} محفظة ${e.value}؟'),
+                  itemBuilder:
+                      (_) => const [
+                        PopupMenuItem(value: true, child: Text('تجميد')),
+                        PopupMenuItem(value: false, child: Text('فك التجميد')),
+                      ],
                 ),
               ),
           ],
