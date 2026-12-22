@@ -9,7 +9,7 @@ const ink = Color(0xff0c0d10),
     muted = Color(0xffb0b1ba),
     white = Color(0xfff6f6f8),
     crimson = Color(0xffff6573);
-const edition = '0.4.0-dev.2.6';
+const edition = '0.4.0-dev.2.7';
 const eyebrow = TextStyle(
   fontFamily: 'DamarLatin',
   fontSize: 11,
