@@ -1,3 +1,6 @@
+import 'operations.dart';
+import 'admin_rally.dart';
+import 'rally.dart';
 import 'admin_worlds.dart';
 import 'journeys.dart';
 import 'navigation.dart';
@@ -644,9 +647,10 @@ class _ShellState extends State<Shell> {
           name: widget.name,
           admin: widget.admin,
           enabled: widget.config.community,
+          config: widget.config,
         );
       case 1:
-        return ClubPage(s);
+        return ClubPage(s, config: widget.config);
       case 2:
         return MarketPage(s);
       default:
@@ -718,6 +722,12 @@ class _ShellState extends State<Shell> {
             const Text('إدارة السيرفر', style: strong),
             gap,
             Panel([
+              link(
+                Icons.space_dashboard_outlined,
+                'غرفة الإدارة',
+                Operations(s),
+              ),
+              link(Icons.flag_outlined, 'إدارة التحديات', RallyConsole(s)),
               for (final (i, title, icon) in [
                 (0, 'نظرة عامة', Icons.dashboard_outlined),
                 (1, 'ملفات اللاعبين', Icons.sports_esports_outlined),
@@ -796,6 +806,16 @@ class _ShellState extends State<Shell> {
       ),
       (title: 'حسابي', icon: Icons.person_outline, action: () => select(3)),
       if (!widget.config.maintenance || widget.admin) ...[
+        (
+          title: 'ساحة الفريق والتحديات',
+          icon: Icons.flag_outlined,
+          action:
+              () => openPage(
+                context,
+                'ساحة الفريق',
+                RallyPage(s, config: widget.config),
+              ),
+        ),
         (
           title: 'مركزي',
           icon: Icons.space_dashboard_outlined,
