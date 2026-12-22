@@ -1,3 +1,5 @@
+import 'rally_model.dart';
+import 'rally.dart';
 import 'journeys.dart';
 import 'pocket.dart';
 import 'dart:collection';
@@ -16,12 +18,14 @@ class ChatPage extends StatefulWidget {
   final Store store;
   final String name;
   final bool admin, enabled;
+  final LiveConfig? config;
   const ChatPage({
     super.key,
     required this.store,
     required this.name,
     required this.admin,
     required this.enabled,
+    this.config,
   });
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -459,6 +463,18 @@ class _ChatPageState extends State<ChatPage> {
                           )
                           : null,
                   onProfile: !game && !mine ? profile : null,
+                  onRally:
+                      !game && callNumber(str(m['text'])) != null
+                          ? () => openPage(
+                            context,
+                            'ساحة الفريق',
+                            RallyPage(
+                              widget.store,
+                              config: widget.config,
+                              fromRound: callNumber(str(m['text'])),
+                            ),
+                          )
+                          : null,
                   onLongPress:
                       game || retry || pending ? null : () => menu(id, m),
                   reply:
@@ -808,7 +824,7 @@ class ChatBubble extends StatelessWidget {
   final String? date, reply;
   final bool mine, waiting;
   final Widget? avatar;
-  final VoidCallback? onProfile, onLongPress, onRetry, onDiscard;
+  final VoidCallback? onProfile, onLongPress, onRetry, onDiscard, onRally;
   const ChatBubble({
     super.key,
     required this.name,
@@ -822,6 +838,7 @@ class ChatBubble extends StatelessWidget {
     this.onLongPress,
     this.onRetry,
     this.onDiscard,
+    this.onRally,
     this.waiting = false,
   });
   @override
@@ -913,6 +930,12 @@ class ChatBubble extends StatelessWidget {
                         text,
                         style: const TextStyle(fontSize: 15, height: 1.6),
                       ),
+                      if (onRally != null)
+                        TextButton.icon(
+                          onPressed: onRally,
+                          icon: const Icon(Icons.flag_outlined, size: 18),
+                          label: const Text('افتح ساحة الفريق'),
+                        ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
