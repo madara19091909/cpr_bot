@@ -1,3 +1,4 @@
+import 'rally_model.dart';
 import 'world_art.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -25,7 +26,8 @@ class PhoneSync {
   PhoneSync(Store s) {
     final uid = s.uid;
     Set<String>? previousLocks;
-    int lastWorldPulse = 0;
+    int lastWorldPulse = 0, rallyAt = 0;
+    (int, String)? previousRound;
     subscriptions.add(
       s.ref('bankPulse').onValue.listen((e) {
         final p = obj(e.snapshot.value),
@@ -51,6 +53,27 @@ class PhoneSync {
                 'label': changes.join(' • '),
               });
             }
+          }
+        }
+        final rb = obj(p['rally']);
+        if (live(p) && at > rallyAt && rb['ready'] == true) {
+          rallyAt = at;
+          final round = RallyRound.parse(rb['round']);
+          final before = previousRound;
+          previousRound = (round?.id ?? 0, round?.phase ?? '');
+          if (before != null &&
+              round != null &&
+              before != previousRound &&
+              (round.phase == 'won' ||
+                  (round.phase == 'running' && before.$2 != 'paused'))) {
+            native('notify', {
+              'channel': 'community',
+              'title':
+                  round.phase == 'won'
+                      ? 'اكتمل تحدّي الفريق'
+                      : 'بدأ تحدّي الفريق',
+              'label': '${round.plan.name} • افتح ساحة الفريق في النادي',
+            });
           }
         }
         if (n != players || at - lastWidget >= 60000) {
@@ -186,7 +209,7 @@ class _Prefs extends State<PhonePrefs> with WidgetsBindingObserver {
         Entry(
           Icons.tune_rounded,
           'إعدادات النظام',
-          detail: 'اختر تنبيهات المجتمع والأوسمة والمحفظة',
+          detail: 'تنبيهات التحديات ضمن المجتمع، وياها الأوسمة والمحفظة',
           onTap: () => native('settings'),
         ),
       ]),
