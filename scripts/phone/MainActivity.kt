@@ -41,6 +41,71 @@ class MainActivity : FlutterActivity() {
     private val prefs by lazy { getSharedPreferences(cacheName, Context.MODE_PRIVATE) }
     private val notifications by lazy { getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
 
+    // Android's document picker writes only to the destination chosen by the user.
+    private var saving: MethodChannel.Result? = null
+    private var poster: ByteArray? = null
+
+    @Suppress("DEPRECATION")
+    private fun createPoster(data: ByteArray?, round: Long, result: MethodChannel.Result) {
+        if (saving != null || round <= 0L || data == null || data.size !in 8..4000000) {
+            result.error("POSTER_NOT_READY", "Poster unavailable", null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/png"
+            putExtra(Intent.EXTRA_TITLE, "DAMAR-Team-$round.png")
+        }
+        saving = result
+        poster = data
+        try {
+            startActivityForResult(intent, 7614)
+        } catch (e: Exception) {
+            saving = null
+            poster = null
+            result.error("POSTER_PICKER", "Cannot open picker", null)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != 7614 || saving == null) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val response = saving ?: return
+        val bytes = poster
+        poster = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null || bytes == null) {
+            saving = null
+            response.success(false)
+            return
+        }
+        val resolver = applicationContext.contentResolver
+        Thread {
+            val ok = try {
+                require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+                val stream = checkNotNull(resolver.openOutputStream(uri, "w"))
+                stream.use { it.write(bytes) }
+                true
+            } catch (_: Exception) { false }
+            runOnUiThread {
+                if (saving === response) {
+                    saving = null
+                    if (ok) response.success(true)
+                    else response.error("POSTER_WRITE", "Write failed", null)
+                }
+            }
+        }.start()
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        saving = null
+        poster = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     private fun refresh() {
         val m = AppWidgetManager.getInstance(this)
         DamarWidget().onUpdate(this, m, m.getAppWidgetIds(ComponentName(this, DamarWidget::class.java)))
@@ -66,6 +131,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "saveTeamPoster" -> createPoster(call.argument<ByteArray>("bytes"),
+                            call.argument<Number>("round")?.toLong() ?: 0L, result)
                         "localDirectory" -> result.success(noBackupFilesDir.absolutePath)
                         "pulse", "reset" -> {
                             prefs.edit().putLong("at", call.argument<Number>("at")?.toLong() ?: 0L)
