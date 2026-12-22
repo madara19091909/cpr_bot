@@ -17,7 +17,13 @@ bool freshWorld(int at) {
 }
 
 // Acknowledging a database write is not an execution receipt.
-Future<Fields> worldRequest(Store s, Fields payload, int rev, int at) async {
+Future<Fields> worldRequest(
+  Store s,
+  Fields payload,
+  int rev,
+  int at, {
+  bool rally = false,
+}) async {
   const wait = Duration(seconds: 7);
   final uid = s.uid;
   if (!freshWorld(at) ||
@@ -28,7 +34,8 @@ Future<Fields> worldRequest(Store s, Fields payload, int rev, int at) async {
   if (role.value != 'admin' || s.uid != uid) {
     throw StateError('الصلاحية غير متاحة');
   }
-  final text = 'worlds/1 ${jsonEncode({...payload, 'rev': rev, 'seenAt': at})}';
+  final prefix = rally ? 'rally/1' : 'worlds/1';
+  final text = '$prefix ${jsonEncode({...payload, 'rev': rev, 'seenAt': at})}';
   if (text.length > 500 || text.contains('§')) {
     throw StateError('راجع النص وطوله');
   }
