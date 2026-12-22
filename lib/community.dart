@@ -1,3 +1,4 @@
+import 'rally.dart';
 import 'pocket.dart';
 import 'world_art.dart';
 import 'journeys.dart';
@@ -34,12 +35,13 @@ const states = {
 
 class ClubPage extends StatelessWidget {
   final Store s;
-  const ClubPage(this.s, {super.key});
+  final LiveConfig? config;
+  const ClubPage(this.s, {super.key, this.config});
   @override
   Widget build(BuildContext c) {
     void open(String k) => openPage(c, labels[k]!, Feed(s, k));
     return ClubHome(
-      status: BridgeStatus(s),
+      status: BridgeStatus(s, config: config),
       onOpen: (k) {
         switch (k) {
           case 'hub':
@@ -187,7 +189,8 @@ class ClubHome extends StatelessWidget {
 
 class BridgeStatus extends StatefulWidget {
   final Store s;
-  const BridgeStatus(this.s, {super.key});
+  final LiveConfig? config;
+  const BridgeStatus(this.s, {super.key, this.config});
   @override
   State<BridgeStatus> createState() => _Status();
 }
@@ -217,6 +220,7 @@ class _Status extends State<BridgeStatus> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         BridgeCard(p),
+        RallyLink(widget.s, p, config: widget.config),
         const SizedBox(height: 6),
         Row(
           children: [
